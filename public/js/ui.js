@@ -3,6 +3,9 @@ export const $ = s => document.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const P = {
+  sweet: '<path d="M5 11h14l-2 9H7z"/><path d="M6 11c0-3 3-5 6-5s6 2 6 5"/><path d="M12 6V4"/>',
+  drink: '<path d="M6 8h11l-1.5 12h-8z"/><path d="M17 11h1.5a2 2 0 0 1 0 4H16.5"/><path d="M10 5c0-1 1-1 1-2M13 5c0-1 1-1 1-2"/>',
+  salty: '<path d="M12 4L4 19h16z"/><path d="M8.5 13h7v6h-7z"/>',
   bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4"/>',
   ball: '<circle cx="12" cy="12" r="8"/><path d="M5 9c4 2 10 2 14 0M5 15c4-2 10-2 14 0"/>',
   pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/>',
@@ -30,6 +33,9 @@ const P = {
   sofa: '<path d="M4 12V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M3 12h18v5H3zM5 17v2M19 17v2"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
 };
+// 3D の中に置く、アイコン入りの小さな吹き出しの絵（data URL）。カフェの奥の席のお客さまの頭の上に出す
+// 3D の中に置くので、手前の人に隠れる（お客さまと吹き出しが、お客さまの並び順どおりに重なる）
+export const markImage = n => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="162" viewBox="0 0 48 54"><path d="M18.5 38L24 51l5.5-13" fill="#fff7e4" stroke="#2f2a25" stroke-width="2.5" stroke-linejoin="round"/><circle cx="24" cy="22" r="19.5" fill="#fff7e4" stroke="#2f2a25" stroke-width="2.5"/><g transform="translate(12 10)" fill="none" stroke="#2f2a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</g></svg>`);
 export const icon = (n, size = 26) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 
 // ---- ポップアップ ----

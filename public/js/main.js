@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
 import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING } from './data.js';
 import { World } from './scene.js';
-import { $, esc, icon, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
+import { $, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
 import { runMinigame } from './minigames.js';
 import { installInputGuards } from './input.js';
@@ -84,7 +84,7 @@ async function init() {
 function go(p) {
   page = p;
   if (p === 'room') { world.showRoom(house(), S.currentPoster(state)?.image); setScene('room'); }
-  if (p === 'cafe') { world.showCafe(state.cafe.level); world.setGuest(guestPic()); setScene('cafe'); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
+  if (p === 'cafe') { world.showCafe(state.cafe.level); setScene('cafe'); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
   if (p === 'shop') { world.showShop(); world.setGuest(penSrc('companion', SHOP_CLERK)); setScene('shop'); say('guest', 'いらっしゃいませ〜', 2500); }
   if (p === 'house') { houseView = HOUSES.findIndex(h => h.id === state.house); world.showRoom(HOUSES[houseView], S.currentPoster(state)?.image); }
   if (p !== 'cafe' && p !== 'shop') say('guest', '');
@@ -92,7 +92,6 @@ function go(p) {
   syncPet();
   renderHUD();
 }
-const guestPic = () => penSrc('companion', S.guest(state).pen);
 
 // 3Dの相棒に、いまの気持ち（記号・動き・表情の差分）を伝える（3.8）
 function showFeeling() {
@@ -107,7 +106,15 @@ function syncPet() {
   world.hidePet(gone || !state.started);
   showFeeling();
 }
+// カフェのお客さまの並び：いまの席の人と、奥の席で待っている人（頼みたい種類の吹き出しつき）
+// 吹き出しは 3D の中に置くので、手前のお客さまに隠れる（お客さまと吹き出しが、並び順どおりに重なる）
+// 次のお客さまに進むと、ひとりずつ歩いて入れ替わる（scene.js の setQueue）
+function syncQueue() {
+  if (page !== 'cafe') return;
+  world.setQueue(S.cafeQueue(state).map(({ no, guest: g }, i) => ({ no, image: penSrc('companion', g.pen), mark: i ? markImage(CATEGORIES[g.wants].icon) : null })));
+}
 function syncCafe() {
+  syncQueue();
   const c = state.cafe, dish = c.menu.find(m => m.id === c.picked);
   if (c.step === 'order') { world.setDish(null); }
   if (c.step === 'made') world.setDish(dish.image, 'pet');
@@ -245,7 +252,12 @@ async function act(a) {
       world.walkPetTo(-0.9, 0.7);
     }, 900);
   }
-  if (a === 'next') { S.nextGuest(state); world.setGuest(guestPic()); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
+  if (a === 'next') {
+    // 次のお客さまは、席に着いてから話し始める（歩いている間は吹き出しを出さない）
+    S.nextGuest(state); say('guest', ''); syncCafe();
+    const no = state.cafe.guestNo;
+    world.whenSeated().then(() => { if (page === 'cafe' && state.cafe.guestNo === no) say('guest', esc(S.guest(state).ask), 0); });
+  }
   if (a === 'prev' || a === 'fwd') {
     houseView = (houseView + (a === 'fwd' ? 1 : -1) + HOUSES.length) % HOUSES.length;
     world.showRoom(HOUSES[houseView], S.currentPoster(state)?.image); syncPet();
@@ -525,7 +537,7 @@ function expandMenu() {
   modal(`<h2>お店を広げる</h2><p class="note">いま：${CAFE_LEVELS[lv].name}${next ? `<br>つぎ：${next.name}（${next.price.toLocaleString()}コイン・売上が少し上がる）` : '<br>これ以上は広げられません'}</p>${next ? `<button class="btn primary wide" data-act="ok" ${state.coins < next.price ? 'disabled' : ''}>広げる</button>` : ''}`, {
     onAct: async a => {
       if (a !== 'ok') return;
-      S.expandCafe(state); closeModal(); world.showCafe(state.cafe.level); world.setGuest(guestPic()); syncCafe(); syncPet(); toast(`${CAFE_LEVELS[state.cafe.level].name}になりました`); await persist(); renderHUD();
+      S.expandCafe(state); closeModal(); world.showCafe(state.cafe.level); syncCafe(); syncPet(); toast(`${CAFE_LEVELS[state.cafe.level].name}になりました`); await persist(); renderHUD();
     },
   });
 }

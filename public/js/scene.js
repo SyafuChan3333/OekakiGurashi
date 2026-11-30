@@ -39,6 +39,22 @@ const FEEL_LOOKS = {
   sulky: { mark: 'assets/pen/feel-puku.svg', pop: 1.8, hop: 0.05, hopRate: 16, speed: 0, rest: 1, turn: 0.9, stay: true },
 };
 
+// カフェの奥の席：待っているお客さまの立つ位置（x, z）。テーブルはその左に置く
+// いま対応しているお客さま（右手前）とその吹き出しに重ならないよう、画面の左奥にまとめる。店が大きくなるほど増える
+const OTHER_SEATS = [[-0.45, -1.75], [-1.5, -1.35], [-1.1, -2.45]];
+// カフェのお客さまの並び（設計書 4.4）。0 がいま対応している席、1〜 が奥の席
+const CAFE_SLOTS = [[1.15, -0.55], ...OTHER_SEATS];
+// お客さまの動き：入るときは左奥から、出るときは右へ。ぴょこぴょこ跳ねながら歩き、入退場はフェードする
+const GUEST_MOVE = {
+  speed: 1.8, // 1秒に進む距離
+  fade: 0.6, // フェードの秒数
+  enterFrom: [-1.4, -0.5], // 入ってくるお客さまは、自分の席からこれだけずれたところから歩いてくる
+  exitBy: [2.4, 0.5], // 出ていくお客さまは、いまの場所からこれだけ歩いて消える
+  enterDelay: 0.45, // 前の人が動き出してから、新しい人が入ってくるまで
+  backScale: 0.95 / 1.2, // 奥の席の人の大きさ（いまの席に対して）
+  hop: 0.08, hopRate: 9,
+};
+
 // 絵を貼る板。下端が足元になるように置く
 class Card {
   constructor(height) {
@@ -96,6 +112,8 @@ export class World {
     this.dish = new Card(0.55);
     this.food = new Card(0.45);
     this.scene.add(this.pet.group, this.guest.group, this.dish.group, this.food.group);
+    // カフェのお客さま（いまの席と奥の席）。一人ずつ独立して動く（setQueue）
+    this.actors = [];
     this.petPos = new THREE.Vector3(0, 0, 0.5);
     this.petTarget = this.petPos.clone();
     this.wait = 1;
@@ -151,6 +169,11 @@ export class World {
   }
 
   clearStage() {
+    // カフェのお客さまは、カフェのときだけ
+    for (const a of this.actors || []) this.scene.remove(a.card.group, a.mark.group);
+    this.actors = [];
+    this.otherTables = null;
+    this.queueReady = false;
     for (const o of [...this.stage.children]) {
       this.stage.remove(o);
       o.traverse(m => { m.geometry?.dispose(); if (m.material && !m.material.map?.isCanvasTexture) m.material.dispose?.(); });
@@ -215,18 +238,26 @@ export class World {
     if (this.failed) return;
     this.mode = 'cafe';
     this.clearStage();
+    this.guest.set(null); // カフェのお客さまは actors（setQueue）。店員さんの絵を残さない
     this.scene.background = new THREE.Color('#e6eadb');
     this.box(12, 0.1, 12, '#c9a77f', 0, -0.05, 0);
     this.box(12, 3.4, 0.1, '#e6eadb', 0, 1.7, -2.6);
-    this.box(3.2, 1.0, 0.8, '#a9795a', -2.2, 0.5, -1.9);
-    this.box(3.3, 0.08, 0.9, '#e8d6bb', -2.2, 1.04, -1.9);
+    // カウンターは右奥（左奥は、待っているお客さまの席）
+    this.box(3.2, 1.0, 0.8, '#a9795a', 2.7, 0.5, -2.0);
+    this.box(3.3, 0.08, 0.9, '#e8d6bb', 2.7, 1.04, -2.0);
     // テーブルは小さく低めに。お客さまはテーブルの横に立って全身が見えるようにする
     this.cyl(0.5, 0.05, '#f3ead9', 0.15, 0.55, -0.35);
     this.cyl(0.06, 0.53, '#5b4a3e', 0.15, 0.27, -0.35);
-    if (level >= 1) this.box(1.4, 1.6, 0.2, '#b9cfae', 2.6, 0.8, -2.4);
+    if (level >= 1) this.box(1.4, 1.6, 0.2, '#b9cfae', -2.6, 0.8, -2.4);
     if (level >= 2) { this.cyl(0.9, 0.05, '#e1b7a8', 3.2, 2.6, -1.8); this.cyl(0.04, 2.6, '#5b4a3e', 3.2, 1.3, -1.8); }
     this.guest.group.position.set(1.15, 0, -0.55);
     this.dish.group.position.set(0.15, 0.57, -0.3);
+    // 奥の席：小さなテーブルと、その横に立つお客さま（何人座るかは setOthers）
+    this.otherTables = OTHER_SEATS.map(([x, z]) => {
+      const top = this.cyl(0.36, 0.05, '#f3ead9', x - 0.55, 0.5, z + 0.05), leg = this.cyl(0.05, 0.48, '#5b4a3e', x - 0.55, 0.25, z + 0.05);
+      return [top, leg];
+    });
+
     this.food.set(null);
     this.camBase = { pos: new THREE.Vector3(0.3, 2.0, 4.3), look: new THREE.Vector3(0.25, 0.75, -0.4) };
     this.petPos.set(-0.9, 0, 0.7);
@@ -257,6 +288,44 @@ export class World {
     this.petTarget.copy(this.petPos);
   }
   setGuest(url) { return this.guest.set(url); }
+  // カフェのお客さまの並び。list：[{ no, image, mark }]（0 がいまの席、1〜 が奥の席。no はお客さまの通し番号、mark は頭の上の吹き出しの絵）
+  // 前と比べて、いなくなった人は右へ歩いて消え、残った人は新しい席へ跳ねながら移り、新しい人は左奥から入ってくる
+  // カフェに入った直後（1回目）は、動かさずに並べる
+  setQueue(list) {
+    if (this.failed || this.mode !== 'cafe') return;
+    const instant = !this.queueReady;
+    this.queueReady = true;
+    const M = GUEST_MOVE, nos = list.map(x => x.no);
+    for (const a of this.actors) if (!a.leaving && !nos.includes(a.no)) {
+      a.leaving = true;
+      a.target.set(a.pos.x + M.exitBy[0], 0, a.pos.z + M.exitBy[1]);
+      a.mark.set(null);
+    }
+    list.forEach((x, slot) => {
+      const [sx, sz] = CAFE_SLOTS[slot];
+      let a = this.actors.find(a => a.no === x.no && !a.leaving);
+      if (!a) {
+        a = { no: x.no, card: new Card(1.2), mark: new Card(0.45), pos: new THREE.Vector3(), target: new THREE.Vector3(), alpha: 1, size: slot ? M.backScale : 1, delay: 0 };
+        this.scene.add(a.card.group, a.mark.group);
+        a.pos.set(sx, 0, sz);
+        if (!instant) { a.pos.x += M.enterFrom[0]; a.pos.z += M.enterFrom[1]; a.alpha = 0; a.delay = M.enterDelay; a.entering = true; }
+        this.actors.push(a);
+      }
+      a.slot = slot;
+      a.target.set(sx, 0, sz);
+      a.card.set(x.image);
+      a.mark.set(slot ? x.mark : null);
+    });
+    this.otherTables?.forEach((t, i) => t.forEach(m => (m.visible = i < list.length - 1)));
+    this.el.dataset.waiting = list.length - 1;
+  }
+  // いま対応しているお客さま（吹き出しを出す相手）
+  frontGuest() { return this.actors.find(a => a.slot === 0 && !a.leaving); }
+  // いまの席のお客さまが席に着いたら解決する（話し始めるのを待つのに使う）。3D が使えないときは、すぐ
+  whenSeated() {
+    if (this.failed || this.mode !== 'cafe') return Promise.resolve();
+    return new Promise(res => (this.seatWaiters ??= []).push(res));
+  }
   setDish(url, where) {
     this.dish.set(url);
     this.dishWhere = where; // 'pet' | 'table'
@@ -332,6 +401,7 @@ export class World {
       : moving ? wave(feel.hopRate) * feel.hop : Math.sin(t * 2) * 0.015 + (feel === FEEL_LOOKS.cheerful ? wave(4) * 0.04 : 0);
     this.pet.group.position.set(this.petPos.x, hop, this.petPos.z);
     this.face(this.pet.group); this.face(this.guest.group); this.face(this.dish.group); this.face(this.food.group);
+    this.moveGuests(dt, t);
     if (feel.turn && !this.forcedWalk) this.pet.group.rotation.y += feel.turn; // すねて、こちらを向かない
     // 表情の差分と口パク。差分がない子は、基本の絵のまま
     const talking = t < (this.talkUntil || 0);
@@ -382,7 +452,43 @@ export class World {
         const g = who.group, v = new THREE.Vector3(g.position.x, g.position.y + who.height * 1.02, g.position.z).project(this.camera);
         return { x: (v.x + 1) / 2 * this.el.clientWidth, y: (1 - v.y) / 2 * this.el.clientHeight, visible: g.visible };
       };
-      this.onAnchor({ pet: head(this.pet), guest: head(this.guest) });
+      const front = this.mode === 'cafe' ? this.frontGuest() : null;
+      this.onAnchor({ pet: head(this.pet), guest: front ? { ...head(front.card), visible: front.card.group.visible && front.alpha > 0.5 } : head(this.guest) });
+    }
+  }
+  // カフェのお客さまを、一人ずつ動かす（setQueue で決めた行き先へ）
+  moveGuests(dt, t) {
+    const M = GUEST_MOVE;
+    const front = this.frontGuest();
+    if (this.seatWaiters?.length && (!front || (!front.entering && front.pos.distanceTo(front.target) < 0.01))) {
+      this.seatWaiters.splice(0).forEach(res => res());
+    }
+    for (const a of [...this.actors]) {
+      if (a.delay > 0) { a.delay -= dt; a.card.group.visible = a.mark.group.visible = false; continue; }
+      const to = a.target.clone().sub(a.pos), dist = to.length(), moving = dist > 0.01;
+      if (moving) a.pos.add(to.multiplyScalar(Math.min(1, (M.speed * dt) / dist)));
+      if (a.leaving) a.alpha = Math.max(0, a.alpha - dt / M.fade);
+      else if (a.entering) { a.alpha = Math.min(1, a.alpha + dt / M.fade); if (a.alpha >= 1) a.entering = false; }
+      if (a.leaving && (a.alpha <= 0 || !moving)) {
+        this.scene.remove(a.card.group, a.mark.group);
+        this.actors.splice(this.actors.indexOf(a), 1);
+        continue;
+      }
+      const want = a.slot ? M.backScale : 1;
+      a.size += (want - a.size) * Math.min(1, dt * 6);
+      const hop = moving ? Math.abs(Math.sin(t * M.hopRate + a.no)) * M.hop : 0;
+      const g = a.card.group;
+      g.visible = !!a.card.url && !!a.card.mat.map;
+      g.position.set(a.pos.x, hop, a.pos.z);
+      g.scale.setScalar(a.size);
+      a.card.mat.opacity = a.alpha;
+      this.face(g);
+      // 頭の上の吹き出し（奥の席のときだけ。ふわふわ）
+      const m = a.mark.group;
+      m.visible = !!a.mark.url && !!a.mark.mat.map && g.visible;
+      m.position.set(a.pos.x, hop + 1.2 * a.size + 0.04 + Math.sin(t * 2 + a.no) * 0.02, a.pos.z);
+      a.mark.mat.opacity = a.alpha;
+      this.face(m);
     }
   }
   face(g) { g.rotation.y = Math.atan2(this.camera.position.x - g.position.x, this.camera.position.z - g.position.z); }
