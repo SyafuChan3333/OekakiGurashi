@@ -735,7 +735,7 @@ function settingsInputs() {
 let saveTick = 0;
 function loop() {
   if (document.hidden || modalOpen() || document.body.classList.contains('editing') || !state?.started) return;
-  const ev = S.tick(state, 1);
+  const ev = S.tick(state, 1, page);
   if (ev === 'sick') { say('pet', LINES.sick); syncPet(); }
   if (ev === 'escaped') { syncPet(); toast(`${state.pet.name}が外へ出てしまった`); }
   if (ev === 'gone') { syncPet(); }

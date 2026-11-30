@@ -130,7 +130,7 @@ export const SHOP_START = [
 export const HARAHARA = {
   multiplier: 1.5,
   // 時計は、おへや・カフェ・コンビニの画面を見ている間だけ進む（ポップアップ・ミニゲーム・お絵かきの間は止まる）
-  dirtyToSick: 600, // 秒。よごれたまま10分で具合が悪くなる
+  dirtyToSick: 1200, // 秒。よごれたまま20分で具合が悪くなる（その半分の10分で「よごれている」と知らせる）
   sickToGone: 300, // 具合が悪いまま5分でお別れ
   lonelyToEscape: 480, // 8分なでも遊びもしないと、逃げ出す（なかよし・ごきげんが低いときだけ）
 };
@@ -170,6 +170,8 @@ export const FEELING = {
   hungry: 30, // おなかがこれ未満で「おなかがすいた」
   dirty: HARAHARA.dirtyToSick / 2, // よごれ（秒）が、病気になるまでの半分を過ぎたら
   lonely: HARAHARA.lonelyToEscape / 2, // さみしさ（秒）が、逃げ出すまでの半分を過ぎたら。ハラハラモードでは「すねる」
+  // さみしさの増え方（1秒あたり）。カフェとコンビニでは相棒もそばにいるので、おへやの半分。料理を出す・次の日になるでも 0 に戻る
+  lonelyRate: { room: 1, cafe: 0.5, shop: 0.5 },
   happySec: 5, // なでた・遊んだ・ごはん・お風呂のあと、「うれしい」が続く秒数
 };
 
