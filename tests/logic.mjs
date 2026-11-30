@@ -151,6 +151,8 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, mf.shop.length === S.SHOP_MAX)
   check('魔法のペンの絵ファイルが全部ある', !missing.length, missing.join(' '));
   const dup = Object.entries(D.PEN).flatMap(([k, list]) => list.map(x => x.id).filter((id, i, a) => !id || a.indexOf(id) !== i).map(id => `${k}:${id}`));
   check('魔法のペンの id が、種類の中でかぶっていない', !dup.length, dup.join(' '));
+  const refs = [...D.GUESTS.map(g => g.pen), D.SHOP_CLERK];
+  check('お客さま・店員さんの見た目が、魔法のペンの相棒から取り出せる', refs.every(id => D.penSrc('companion', id)), refs.filter(id => !D.penSrc('companion', id)).join(' '));
   const gone = used.filter(f => !exists(`assets/pen/${f}`));
   check('いままでに使った絵ファイルが消えていない（tests/pen-history.txt）', !gone.length, gone.join(' '));
 }

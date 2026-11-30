@@ -14,13 +14,13 @@ export const CATEGORIES = {
   salty: { name: 'しょっぱいもの' },
 };
 
-// お客さま。セリフは話し手ごとに口調を変える（5.2）
+// お客さま。pen：見た目に使う魔法のペンの相棒（PEN.companion の id。penSrc で絵を取り出す）。セリフは話し手ごとに口調を変える（5.2）
 export const GUESTS = [
-  { id: 'hana', poor: 'ちょっと焦げてる？ でも、いい匂い。', name: 'はな', pic: 2, wants: 'sweet', ask: '甘いの、ある？ おまかせで！', thanks: 'ん、おいしい。', special: 'これ、きみが描いたの？ 食べるのもったいないな。' },
-  { id: 'sora', poor: 'あれ、ちょっとこぼれてる？ ま、いっか！', name: 'そら', pic: 1, wants: 'drink', ask: 'のど、からから〜。なんか飲みたい！', thanks: 'ぷはー、生き返った！', special: 'すごい、絵のまんまの味がする！' },
-  { id: 'kohaku', poor: '……形はともかく、腹はふくれた。', name: 'こはく', pic: 0, wants: 'meal', ask: 'はらぺこ。急ぎでがっつりのを頼む。', thanks: 'うまい。また来る。', special: '……この絵、いいな。気に入った。' },
-  { id: 'tora', poor: 'ふふ、ちょっと不ぞろいだね。', name: 'とら', pic: 4, wants: 'salty', ask: 'しょっぱいもの、つまみたい気分なんだ。', thanks: 'これこれ、こういうの。', special: '手描きのメニューって、なんか落ち着くね。' },
-  { id: 'mugi', poor: 'あ、えっと……おいしかった、です。', name: 'むぎ', pic: 5, wants: 'sweet', ask: 'あの、甘いもの……ありますか。', thanks: 'おいしかったです。', special: 'わ……かわいい。写真、撮っていいですか。' },
+  { id: 'hana', poor: 'ちょっと焦げてる？ でも、いい匂い。', name: 'はな', pen: 'cat2', wants: 'sweet', ask: '甘いの、ある？ おまかせで！', thanks: 'ん、おいしい。', special: 'これ、きみが描いたの？ 食べるのもったいないな。' },
+  { id: 'sora', poor: 'あれ、ちょっとこぼれてる？ ま、いっか！', name: 'そら', pen: 'cat1', wants: 'drink', ask: 'のど、からから〜。なんか飲みたい！', thanks: 'ぷはー、生き返った！', special: 'すごい、絵のまんまの味がする！' },
+  { id: 'kohaku', poor: '……形はともかく、腹はふくれた。', name: 'こはく', pen: 'cat0', wants: 'meal', ask: 'はらぺこ。急ぎでがっつりのを頼む。', thanks: 'うまい。また来る。', special: '……この絵、いいな。気に入った。' },
+  { id: 'tora', poor: 'ふふ、ちょっと不ぞろいだね。', name: 'とら', pen: 'cat4', wants: 'salty', ask: 'しょっぱいもの、つまみたい気分なんだ。', thanks: 'これこれ、こういうの。', special: '手描きのメニューって、なんか落ち着くね。' },
+  { id: 'mugi', poor: 'あ、えっと……おいしかった、です。', name: 'むぎ', pen: 'cat5', wants: 'sweet', ask: 'あの、甘いもの……ありますか。', thanks: 'おいしかったです。', special: 'わ……かわいい。写真、撮っていいですか。' },
 ];
 
 // おうち（4軒）
@@ -55,6 +55,7 @@ export const SELF_DISCOUNT = 0.7; // 自分で描いた商品は3割引き
 // どの種類も { id, name, src } ＋ その種類だけの項目。id はその種類の中でかぶらない英小文字
 // 絵の決まり（これから足す絵）：正方形 512×512、背景は透明、上下左右に1割ほどの余白、手描きの質感（太めの線、べた塗り寄り）
 // 守ること：絵ファイルを消さない・名前を変えない（セーブには絵の場所が入っている）。選べなくしたいときは、行だけ消す
+// PEN の絵をほかの場面（お客さまなど）でも使うときは、id を持たせて penSrc(種類, id) で取り出す
 // コラボ以外は仮素材。同じ名前のファイルで上書きすれば、本番の絵に差し替わる
 const pen = file => `assets/pen/${file}`;
 
@@ -111,6 +112,10 @@ export const PEN = {
     { id: 'star', name: 'ほし', src: pen('poster-star.svg') },
   ],
 };
+// PEN の絵を、種類と id で取り出す。PEN の絵をほかの場面でも使うときは、場所を組み立てずにこれを使う（どこで使っているかたどれるように）
+export const penSrc = (kind, id) => PEN[kind].find(x => x.id === id)?.src;
+// コンビニの店員さんの見た目（PEN.companion の id）
+export const SHOP_CLERK = 'cat7';
 // カフェのメニューに、はじめから入っている料理（PEN.dish の id）
 export const STARTER_DISHES = ['hamburger', 'coffee', 'sandwich'];
 // コンビニに、はじめから並んでいる商品（PEN.food・PEN.toy の shop から作る）

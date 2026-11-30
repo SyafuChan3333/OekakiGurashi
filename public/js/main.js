@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
-import { PERSONALITIES, PEN, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING } from './data.js';
+import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING } from './data.js';
 import { World } from './scene.js';
 import { $, esc, icon, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
@@ -85,14 +85,14 @@ function go(p) {
   page = p;
   if (p === 'room') { world.showRoom(house(), S.currentPoster(state)?.image); setScene('room'); }
   if (p === 'cafe') { world.showCafe(state.cafe.level); world.setGuest(guestPic()); setScene('cafe'); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
-  if (p === 'shop') { world.showShop(); world.setGuest('assets/pen/cat7.png'); setScene('shop'); say('guest', 'いらっしゃいませ〜', 2500); }
+  if (p === 'shop') { world.showShop(); world.setGuest(penSrc('companion', SHOP_CLERK)); setScene('shop'); say('guest', 'いらっしゃいませ〜', 2500); }
   if (p === 'house') { houseView = HOUSES.findIndex(h => h.id === state.house); world.showRoom(HOUSES[houseView], S.currentPoster(state)?.image); }
   if (p !== 'cafe' && p !== 'shop') say('guest', '');
   say('pet', '');
   syncPet();
   renderHUD();
 }
-const guestPic = () => `assets/pen/cat${S.guest(state).pic}.png`;
+const guestPic = () => penSrc('companion', S.guest(state).pen);
 
 // 3Dの相棒に、いまの気持ち（記号・動き・表情の差分）を伝える（3.8）
 function showFeeling() {
