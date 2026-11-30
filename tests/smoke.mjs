@@ -71,7 +71,10 @@ try {
   const after = Number(await page.textContent('#coins'));
   check(r, '出すとコインが増える', after > before, `${before} → ${after}`);
   check(r, '出したあとは「つぎのお客さま」が出る', await page.locator('#next-guest:not([hidden])').count());
-  await page.click('#next-guest', { force: true }); await wait(400);
+  await page.click('#next-guest', { force: true }); await wait(100);
+  check(r, '次のお客さまは、歩いている間は話さない', !(await page.locator('#bubble-guest:not([hidden])').count()));
+  await wait(1500);
+  check(r, '次のお客さまは、席に着いたら話し始める', await page.locator('#bubble-guest:not([hidden])').count());
 
   // コンビニ
   await page.click('[data-page="shop"]'); await wait(400);

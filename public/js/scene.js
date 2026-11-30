@@ -321,6 +321,11 @@ export class World {
   }
   // いま対応しているお客さま（吹き出しを出す相手）
   frontGuest() { return this.actors.find(a => a.slot === 0 && !a.leaving); }
+  // いまの席のお客さまが席に着いたら解決する（話し始めるのを待つのに使う）。3D が使えないときは、すぐ
+  whenSeated() {
+    if (this.failed || this.mode !== 'cafe') return Promise.resolve();
+    return new Promise(res => (this.seatWaiters ??= []).push(res));
+  }
   setDish(url, where) {
     this.dish.set(url);
     this.dishWhere = where; // 'pet' | 'table'
@@ -454,6 +459,10 @@ export class World {
   // カフェのお客さまを、一人ずつ動かす（setQueue で決めた行き先へ）
   moveGuests(dt, t) {
     const M = GUEST_MOVE;
+    const front = this.frontGuest();
+    if (this.seatWaiters?.length && (!front || (!front.entering && front.pos.distanceTo(front.target) < 0.01))) {
+      this.seatWaiters.splice(0).forEach(res => res());
+    }
     for (const a of [...this.actors]) {
       if (a.delay > 0) { a.delay -= dt; a.card.group.visible = a.mark.group.visible = false; continue; }
       const to = a.target.clone().sub(a.pos), dist = to.length(), moving = dist > 0.01;

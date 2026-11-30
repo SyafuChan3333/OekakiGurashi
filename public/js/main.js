@@ -252,7 +252,12 @@ async function act(a) {
       world.walkPetTo(-0.9, 0.7);
     }, 900);
   }
-  if (a === 'next') { S.nextGuest(state); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
+  if (a === 'next') {
+    // 次のお客さまは、席に着いてから話し始める（歩いている間は吹き出しを出さない）
+    S.nextGuest(state); say('guest', ''); syncCafe();
+    const no = state.cafe.guestNo;
+    world.whenSeated().then(() => { if (page === 'cafe' && state.cafe.guestNo === no) say('guest', esc(S.guest(state).ask), 0); });
+  }
   if (a === 'prev' || a === 'fwd') {
     houseView = (houseView + (a === 'fwd' ? 1 : -1) + HOUSES.length) % HOUSES.length;
     world.showRoom(HOUSES[houseView], S.currentPoster(state)?.image); syncPet();
