@@ -184,6 +184,15 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, S.shopItems(mf).length === S.S
   check('テラスのある店では3人が待っていて、次に来るのは先頭の人', S.waitingGuests(cf).length === 3 && (S.nextGuest(cf), S.guest(cf) === D.GUESTS[1]));
 }
 
+// さみしさのたまり方：カフェ・コンビニでは半分。次の日になると 0 に戻る（設計書 3.5）
+{
+  const l = S.newState(); S.createPet(l, { name: 'l', personality: 'playful', image: 'x', self: true });
+  S.tick(l, 10, 'room'); S.tick(l, 10, 'cafe');
+  check('さみしさは、おへやで1秒に1、カフェで半分たまる', l.care.lonely === 15);
+  S.nextDay(l);
+  check('次の日になると、さみしさは 0 に戻り、よごれは残る', l.care.lonely === 0 && l.care.dirty === 20);
+}
+
 const ng = results.filter(r => !r).length;
 console.log(ng ? `\n${ng} 件 NG` : '\nすべて ok');
 process.exitCode = ng ? 1 : 0;

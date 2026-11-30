@@ -245,14 +245,15 @@ export function nextDay(s) {
   s.stats.mood = clamp(s.stats.mood - 8);
   s.mode = s.modeNext;
   if (s.care.status === 'escaped') s.care.status = 'ok';
+  s.care.lonely = 0; // 一晩いっしょに過ごしたので、さみしさはなくなる（よごれはそのまま）
 }
 
-// 遊んでいる間だけ進む時計（3.5）
-export function tick(s, dt) {
+// 遊んでいる間だけ進む時計（3.5）。place はいまいる場所（さみしさの増え方が変わる：FEELING.lonelyRate）
+export function tick(s, dt, place = 'room') {
   if (!s.started || s.care.status === 'gone') return null;
   const c = s.care;
   c.dirty += dt;
-  c.lonely += dt;
+  c.lonely += dt * (FEELING.lonelyRate[place] ?? 1);
   s.stats.hunger = clamp(s.stats.hunger - dt * 0.05);
   if (s.mode !== 'harahara') return c.dirty > HARAHARA.dirtyToSick && Math.floor(c.dirty) % 60 === 0 ? 'dirty-hint' : null;
   if (c.status === 'ok' && c.dirty >= HARAHARA.dirtyToSick) { c.status = 'sick'; c.sick = 0; return 'sick'; }
@@ -320,6 +321,7 @@ export function serveDish(s) {
   const total = earn(s, base + tip + (first ? 80 : 0));
   m.sold++;
   s.served++;
+  s.care.lonely = 0; // いっしょにお客さまに出したので、さみしくない
   s.cafe.step = 'served';
   gain(s, 'bond', 1);
   return { total, tip, first, self: m.self, dish: m, quality: s.cafe.quality || 'normal' };
