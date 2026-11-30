@@ -362,7 +362,7 @@ function bagMenu() {
 
 // ---- コンビニ ----
 function shopMenu() {
-  const sec = kind => state.shop.filter(x => x.kind === kind).map(it => {
+  const sec = kind => S.shopItems(state).filter(x => x.kind === kind).map(it => {
     const owned = kind === 'toy' && state.bag[it.id] > 0;
     return itemCard(it, owned ? '持っている' : `${it.price}コイン${kind === 'food' && state.bag[it.id] ? `（${state.bag[it.id]}こ）` : ''}`, owned ? 'owned' : 'buy');
   }).join('');
