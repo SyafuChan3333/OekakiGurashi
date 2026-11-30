@@ -24,10 +24,13 @@ export async function open({ phone = true, query = '' } = {}) {
 }
 
 // 起動画面を抜ける
+// 起動画面が消えたあとも、セーブできるかの確かめ（checkSave）などが続くので、起動が終わった印 body[data-ready] まで待つ
+// （起動画面が消えた時点で確かめると、はじめかたの画面がまだ出ていないことがあり、テストがときどき落ちていた）
 export async function passSplash(page) {
   await page.waitForSelector('#splash.ready', { timeout: 10000 });
   await page.click('#splash');
   await page.waitForSelector('#splash', { state: 'detached' });
+  await page.waitForSelector('body[data-ready]', { state: 'attached', timeout: 10000 });
 }
 
 // はじめかた：魔法のペンで絵 → 名前と性格 → 確認
