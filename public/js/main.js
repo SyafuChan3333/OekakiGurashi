@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
-import { PERSONALITIES, PEN_COMPANIONS, PEN_DISHES, PEN_FOODS, PEN_POSTERS, PEN_TOYS, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING } from './data.js';
+import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING } from './data.js';
 import { World } from './scene.js';
 import { $, esc, icon, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
@@ -85,14 +85,14 @@ function go(p) {
   page = p;
   if (p === 'room') { world.showRoom(house(), S.currentPoster(state)?.image); setScene('room'); }
   if (p === 'cafe') { world.showCafe(state.cafe.level); world.setGuest(guestPic()); setScene('cafe'); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
-  if (p === 'shop') { world.showShop(); world.setGuest('assets/pen/cat7.png'); setScene('shop'); say('guest', 'いらっしゃいませ〜', 2500); }
+  if (p === 'shop') { world.showShop(); world.setGuest(penSrc('companion', SHOP_CLERK)); setScene('shop'); say('guest', 'いらっしゃいませ〜', 2500); }
   if (p === 'house') { houseView = HOUSES.findIndex(h => h.id === state.house); world.showRoom(HOUSES[houseView], S.currentPoster(state)?.image); }
   if (p !== 'cafe' && p !== 'shop') say('guest', '');
   say('pet', '');
   syncPet();
   renderHUD();
 }
-const guestPic = () => `assets/pen/cat${S.guest(state).pic}.png`;
+const guestPic = () => penSrc('companion', S.guest(state).pen);
 
 // 3Dの相棒に、いまの気持ち（記号・動き・表情の差分）を伝える（3.8）
 function showFeeling() {
@@ -282,7 +282,7 @@ function petMenu() {
 async function touchUp() {
   let r;
   if (S.canRedrawFresh(state)) {
-    r = await drawFlow({ title: `${state.pet.name}を描き直す`, gallery: PEN_COMPANIONS, base: S.canTouchUp(state) ? state.pet.image : null, note: 'はじめの3日間は、別の絵に描き直せます。' });
+    r = await drawFlow({ title: `${state.pet.name}を描き直す`, gallery: PEN.companion, base: S.canTouchUp(state) ? state.pet.image : null, note: 'はじめの3日間は、別の絵に描き直せます。' });
   } else if (S.canTouchUp(state)) {
     const img = await openEditor({ title: `${state.pet.name}を手直し`, base: state.pet.image });
     r = img && { image: img, self: true };
@@ -320,7 +320,7 @@ function posterMenu() {
       if (a === 'off') { S.hangPoster(state, null); world.setPoster(null); closeModal(); await persist(); }
       if (a === 'new') {
         closeModal();
-        const r = await drawFlow({ title: 'おへやのポスター', gallery: PEN_POSTERS });
+        const r = await drawFlow({ title: 'おへやのポスター', gallery: PEN.poster });
         if (!r) return posterMenu();
         S.addPoster(state, { image: r.image, self: r.self, pen: r.pen?.src || null });
         world.setPoster(r.image);
@@ -393,7 +393,7 @@ function newItem() {
       closeModal();
       const kind = a, toy = el.dataset.id;
       const label = kind === 'food' ? 'ごはん' : TOY_TYPES[toy].name;
-      const r = await drawFlow({ title: `新しい${label}`, gallery: kind === 'food' ? PEN_FOODS : PEN_TOYS[toy] });
+      const r = await drawFlow({ title: `新しい${label}`, gallery: kind === 'food' ? PEN.food : PEN.toy.filter(t => t.toy === toy) });
       if (!r) return;
       modal(`<h2>商品の名前</h2><div class="paper small"><img src="${r.image}" alt="" draggable="false"></div>
         <label class="field">名前<input id="item-name" maxlength="14" value="${esc(r.self ? '' : r.name || '')}" placeholder="例：にくきゅうクッキー"></label>
@@ -501,7 +501,7 @@ function cafeMenu() {
 }
 async function newDish() {
   const g = S.guest(state), have = new Set(state.cafe.menu.map(m => m.name));
-  const gallery = PEN_DISHES.filter(d => d.cat === g.wants && !have.has(d.name)).map(d => ({ src: d.src, name: d.name, dish: d }));
+  const gallery = PEN.dish.filter(d => d.cat === g.wants && !have.has(d.name)).map(d => ({ src: d.src, name: d.name, dish: d }));
   const r = await drawFlow({ title: `新しい${CATEGORIES[g.wants].name}`, gallery });
   if (!r) return;
   const base = { sweet: 220, drink: 160, meal: 280, salty: 190 }[g.wants];
@@ -539,7 +539,7 @@ function startFlow() {
   // 1. 絵を用意する。続きから遊ぶ人の入口もここ。お絵かきや魔法のペンをやめたら、この画面に戻る
   const step1 = async () => {
     const r = await drawFlow({
-      title: '相棒をむかえよう', gallery: PEN_COMPANIONS, closable: false,
+      title: '相棒をむかえよう', gallery: PEN.companion, closable: false,
       note: 'まずは相棒の絵を用意しよう。描いた絵が、そのままおへやで暮らします。',
       extra: '<button class="btn wide" data-act="import">セーブを読み込んで続きから</button>',
       onExtra: a => { if (a === 'import') importSave(() => step1()); },
