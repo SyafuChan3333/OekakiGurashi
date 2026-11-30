@@ -104,7 +104,9 @@ export async function wipe() {
   try { localStorage.removeItem(KEY); } catch {}
 }
 export const valid = s => !!s && s.v === 1 && typeof s.day === 'number' && s.cafe && Array.isArray(s.cafe.menu);
-// 古いセーブに足りない項目を補う
+// 古いセーブに足りない項目を補い、古い形を直す
+// 正式リリースまでの仮の補正。本来はセーブの移行（マイグレーション）にあたるので、正式リリースのときに、
+// 版ごとの「移行の段」{ from, to, run } の一覧に置き換える（設計書 6章）。ここに足す処理も、そのとき整理する
 export function upgrade(s) {
   // 以前のセーブは、はじめからある商品もセーブに写していた → 外す（はじめからある商品は SHOP_START から読む）
   s.shop = (s.shop ?? []).filter(x => !SHOP_START.some(b => b.id === x.id));
