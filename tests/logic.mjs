@@ -178,9 +178,9 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, S.shopItems(mf).length === S.S
   const cf = S.newState();
   const w = S.waitingGuests(cf);
   check('小さな店では1人が待っている', w.length === 1 && w[0] === D.GUESTS[1]);
-  cf.cafe.level = 2;
   const q = S.cafeQueue(cf);
   check('お客さまの並びは、いまの人から通し番号の順', q.length === 2 && q[0].no === cf.cafe.guestNo && q[1].no === cf.cafe.guestNo + 1);
+  cf.cafe.level = 2;
   check('テラスのある店では3人が待っていて、次に来るのは先頭の人', S.waitingGuests(cf).length === 3 && (S.nextGuest(cf), S.guest(cf) === D.GUESTS[1]));
 }
 
