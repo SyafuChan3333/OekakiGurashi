@@ -139,21 +139,20 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, mf.shop.length === S.SHOP_MAX)
   S.setSaveFailForTest(false);
 }
 
-// 魔法のペンの一覧（設計書 6.1）：絵ファイルがある・id がかぶらない・いままでのファイルが消えていない
+// 魔法のペンの一覧（設計書 6.1）：絵ファイルがある・id がかぶらない・いままでに使ったファイルが消えていない
+// 記録 tests/pen-history.txt は tests/pen-history.mjs が足していく（npm test のはじめに動く）
 {
   const D = await import('../public/js/data.js');
   const fs = await import('node:fs');
   const exists = src => fs.existsSync(new URL(`../public/${src}`, import.meta.url));
-  const used = fs.readFileSync(new URL('./pen-files.txt', import.meta.url), 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  const used = fs.readFileSync(new URL('./pen-history.txt', import.meta.url), 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
   const srcs = Object.values(D.PEN).flat().flatMap(x => [x.src, ...Object.values(x.faces || {})]);
   const missing = srcs.filter(x => !exists(x));
   check('魔法のペンの絵ファイルが全部ある', !missing.length, missing.join(' '));
   const dup = Object.entries(D.PEN).flatMap(([k, list]) => list.map(x => x.id).filter((id, i, a) => !id || a.indexOf(id) !== i).map(id => `${k}:${id}`));
   check('魔法のペンの id が、種類の中でかぶっていない', !dup.length, dup.join(' '));
   const gone = used.filter(f => !exists(`assets/pen/${f}`));
-  check('いままでに使った絵ファイルが消えていない（tests/pen-files.txt）', !gone.length, gone.join(' '));
-  const unlisted = [...new Set(srcs.map(x => x.replace('assets/pen/', '')))].filter(f => !used.includes(f));
-  check('一覧の絵ファイルが tests/pen-files.txt に書いてある', !unlisted.length, unlisted.join(' '));
+  check('いままでに使った絵ファイルが消えていない（tests/pen-history.txt）', !gone.length, gone.join(' '));
 }
 
 const ng = results.filter(r => !r).length;

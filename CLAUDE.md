@@ -114,6 +114,7 @@ npm test               # ルール → 通しプレイ → ミニゲーム
 npm run serve          # http://localhost:8765/ で手で確かめる（?debug で開発用ボタン）
 ```
 
+- `tests/pen-history.mjs`：魔法のペンの「使った絵の記録」`tests/pen-history.txt` に、新しく使った絵を足す（`npm test` のはじめに動く。足されたらコミットに含める。設計書 6.1）
 - `tests/logic.mjs`：`js/store.js` のルールをブラウザなしで
 - `tests/smoke.mjs`：起動 → 相棒を迎える → おへや → カフェで1人に出す → コンビニ → セーブ → 迎えに行く
 - `tests/minigames.mjs`：各ミニゲームが描画され、結果を返すか
