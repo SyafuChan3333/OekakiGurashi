@@ -84,10 +84,10 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, mf.shop.length === S.SHOP_MAX)
   const D = await import('../public/js/data.js');
   const kinds = D.legalSections().map(x => x.kind);
   check('法的表示は LEGAL_KINDS の順に並ぶ', kinds.join() === Object.keys(D.LEGAL_KINDS).filter(k => kinds.includes(k)).join());
-  check('法的表示のキャラクターにコラボの相棒が出る', D.VT_COMPANIONS.every(c => D.legalSections()[0].items.some(x => x.name === c.name)));
-  D.PEN_COMPANIONS.push({ src: 'x', name: 'ためし', credit: '© ためしの人' });
+  check('法的表示のキャラクターにコラボの相棒が出る', D.PEN.companion.filter(c => c.collab).every(c => D.legalSections()[0].items.some(x => x.name === c.name)));
+  D.PEN.companion.push({ src: 'x', name: 'ためし', credit: '© ためしの人' });
   check('credit を持つ相棒は、表記つきで出る', D.legalSections()[0].items.some(x => x.name === 'ためし' && x.by === '© ためしの人'));
-  D.PEN_COMPANIONS.pop();
+  D.PEN.companion.pop();
 }
 
 // 相棒の気持ち（設計書 3.8）：うれしい ＞ すねる ＞ しょんぼり ＞ ごきげん ＞ ふつう
@@ -116,13 +116,13 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, mf.shop.length === S.SHOP_MAX)
   const D = await import('../public/js/data.js');
   const f = S.newState(); S.createPet(f, { name: 'f', personality: 'playful', image: 'base.png', self: false });
   check('差分がない子は、どの気持ちでも基本の絵で、口パクの絵はない', ['normal', 'cheerful', 'down'].every(k => { const r = S.petFaces(f, k); return r.still === 'base.png' && r.talk === null; }));
-  D.PEN_COMPANIONS.push({ src: 'base.png', name: 'ためし', faces: { talk: 'talk.png', smile: 'smile.png', sad: 'sad.png' } });
+  D.PEN.companion.push({ src: 'base.png', name: 'ためし', faces: { talk: 'talk.png', smile: 'smile.png', sad: 'sad.png' } });
   const fc = k => S.petFaces(f, k);
   check('ふつうは基本の絵、話すときは基本・口あけ', fc('normal').still === 'base.png' && fc('normal').talk === 'talk.png');
   check('ごきげんはにこにこ。にこにこ・口あけがなければ基本・口あけ', fc('cheerful').still === 'smile.png' && fc('cheerful').talk === 'talk.png');
   check('うれしいの絵がなければ、にこにこ', fc('happy').still === 'smile.png');
   check('すねるのおこりの絵がなければ、かなしい', fc('sulky').still === 'sad.png' && fc('sulky').talk === null);
-  D.PEN_COMPANIONS.pop();
+  D.PEN.companion.pop();
 }
 
 // 音量：以前の1つの音量は、効果音の音量に引き継ぐ。BGM はふつうの大きさから
@@ -137,6 +137,23 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, mf.shop.length === S.SHOP_MAX)
   S.setSaveFailForTest(true);
   check('セーブできなかったら failed を返す', (await S.save(S.newState())) === 'failed');
   S.setSaveFailForTest(false);
+}
+
+// 魔法のペンの一覧（設計書 6.1）：絵ファイルがある・id がかぶらない・いままでのファイルが消えていない
+{
+  const D = await import('../public/js/data.js');
+  const fs = await import('node:fs');
+  const exists = src => fs.existsSync(new URL(`../public/${src}`, import.meta.url));
+  const used = fs.readFileSync(new URL('./pen-files.txt', import.meta.url), 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  const srcs = Object.values(D.PEN).flat().flatMap(x => [x.src, ...Object.values(x.faces || {})]);
+  const missing = srcs.filter(x => !exists(x));
+  check('魔法のペンの絵ファイルが全部ある', !missing.length, missing.join(' '));
+  const dup = Object.entries(D.PEN).flatMap(([k, list]) => list.map(x => x.id).filter((id, i, a) => !id || a.indexOf(id) !== i).map(id => `${k}:${id}`));
+  check('魔法のペンの id が、種類の中でかぶっていない', !dup.length, dup.join(' '));
+  const gone = used.filter(f => !exists(`assets/pen/${f}`));
+  check('いままでに使った絵ファイルが消えていない（tests/pen-files.txt）', !gone.length, gone.join(' '));
+  const unlisted = [...new Set(srcs.map(x => x.replace('assets/pen/', '')))].filter(f => !used.includes(f));
+  check('一覧の絵ファイルが tests/pen-files.txt に書いてある', !unlisted.length, unlisted.join(' '));
 }
 
 const ng = results.filter(r => !r).length;

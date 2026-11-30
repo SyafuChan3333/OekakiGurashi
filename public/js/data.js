@@ -7,70 +7,12 @@ export const PERSONALITIES = [
   { id: 'clingy', name: 'あまえんぼ', note: 'きみのそばにいたがる', speed: 0.8, wait: [3, 6] },
 ];
 
-const vtCompanion = (prefix, name) => {
-  const assetPath = 'assets/pen';
-  const assetVar = (variant) => `${assetPath}/${prefix}-${variant}.png`;
-  return {
-    name,
-    src: assetVar('normal'),
-    faces: {
-      talk: assetVar('normalTalk'),
-      smile: assetVar('smile'),
-      smileTalk: assetVar('smileTalk'),
-      happy: assetVar('happy'),
-      sad: assetVar('sad'),
-      angry: assetVar('angry'),
-    },
-  };
-};
-
-// コラボの相棒（1枚絵+表情差分。魔法のペンの相棒の先頭に並ぶ）。
-// 公開版は 512×512 の縮小版。元の大きい絵と表情の差分は art/collab/ にある（公開しない）
-export const VT_COMPANIONS = [
-  vtCompanion('vt-rotan', '龍惺ろたん'),
-  vtCompanion('vt-fuwamu', '宵夢ふわむ'),
-  vtCompanion('vt-miina', '春霞みぃな'),
-];
-
-// 魔法のペンが描ける絵（コラボ以外は仮素材。assets/pen/ のファイルを差し替えれば変わる）
-//
-// 表情の差分を入れるとき（設計書 3.8）：
-//   1. 差分の絵を、基本の絵と同じ大きさ・同じ位置合わせで作り、assets/pen/ に置く（例：vt-rotan-smile.png）
-//   2. その子の行に faces を足す。使う枠だけ書けばよく、ない枠は代わりの絵で埋まる（FACE_SLOTS）
-//      { src: 'assets/pen/vt-rotan-happy.png', name: '龍惺ろたん',
-//        faces: { talk: 'assets/pen/vt-rotan-talk.png', smile: 'assets/pen/vt-rotan-smile.png' } }
-//   3. 公開する前に、権利と見せ方を確認する（コラボの子は先方に）
-export const PEN_COMPANIONS = [
-  ...VT_COMPANIONS,
-  { src: 'assets/pen/human1.svg', name: 'しろ' },
-  { src: 'assets/pen/human2.svg', name: 'あんず' },
-  { src: 'assets/pen/human3.svg', name: 'くるみ' },
-  ...Array.from({ length: 10 }, (_, i) => ({ src: `assets/pen/cat${i}.png`, name: ['みるく', 'ミント', 'ちゃちゃ', 'こむぎ', 'もも', 'むぎ', 'すみ', 'ぎん', 'もこ', 'ましろ'][i] })),
-];
-
 export const CATEGORIES = {
   sweet: { name: '甘いもの' },
   drink: { name: '飲みもの' },
   meal: { name: 'ごはんもの' },
   salty: { name: 'しょっぱいもの' },
 };
-
-// 料理の候補（魔法のペン用）。最初の3品はメニューに入っている
-export const PEN_DISHES = [
-  { id: 'hamburger', name: 'ハンバーガー', cat: 'meal', price: 240 },
-  { id: 'coffee', name: 'ドリップコーヒー', cat: 'drink', price: 140 },
-  { id: 'sandwich', name: 'サンドイッチ', cat: 'salty', price: 180 },
-  { id: 'cookie', name: 'チョコチップクッキー', cat: 'sweet', price: 180 },
-  { id: 'lemonade', name: 'レモネード', cat: 'drink', price: 190 },
-  { id: 'toast', name: 'バタートースト', cat: 'salty', price: 210 },
-  { id: 'pancake', name: 'いちごのパンケーキ', cat: 'sweet', price: 300 },
-  { id: 'soup', name: 'かぼちゃのスープ', cat: 'meal', price: 300 },
-  { id: 'omelette', name: 'オムライス', cat: 'meal', price: 420 },
-  { id: 'parfait', name: 'パフェ', cat: 'sweet', price: 360 },
-  { id: 'latte', name: 'カフェラテ', cat: 'drink', price: 260 },
-  { id: 'salad', name: 'サラダ', cat: 'salty', price: 280 },
-].map(d => ({ ...d, src: `assets/pen/food-${d.id}.svg` }));
-export const STARTER_DISHES = ['hamburger', 'coffee', 'sandwich'];
 
 // お客さま。セリフは話し手ごとに口調を変える（5.2）
 export const GUESTS = [
@@ -96,28 +38,85 @@ export const CAFE_LEVELS = [
   { name: 'テラスのある店', price: 2500, bonus: 1.5 },
 ];
 
-// コンビニ（3章）。最初に並んでいる商品。描くと増やせて、自分で描いたものは割引になる
+// コンビニ（3章）。おもちゃは遊び方の種類で分ける。商品は描くと増やせて、自分で描いたものは割引になる
 export const TOY_TYPES = {
   ball: { name: 'ボール', note: '投げて追いかける', verb: '投げる' },
   wand: { name: '猫じゃらし', note: '振ってじゃれさせる', verb: '振る' },
   plush: { name: 'ぬいぐるみ', note: 'ぎゅっと抱きしめる', verb: 'ぎゅっとする' },
 };
-export const SHOP_START = [
-  { id: 's-cookie', kind: 'food', name: 'クッキー', image: 'assets/pen/food-cookie.svg', price: 20 },
-  { id: 's-omelette', kind: 'food', name: 'オムライス', image: 'assets/pen/food-omelette.svg', price: 40 },
-  { id: 's-pancake', kind: 'food', name: 'パンケーキ', image: 'assets/pen/food-pancake.svg', price: 60 },
-  { id: 's-ball', kind: 'toy', toy: 'ball', name: 'ボール', image: 'assets/pen/toy-ball.svg', price: 60 },
-  { id: 's-wand', kind: 'toy', toy: 'wand', name: '猫じゃらし', image: 'assets/pen/toy-wand.svg', price: 80 },
-  { id: 's-plush', kind: 'toy', toy: 'plush', name: 'おさかなのぬいぐるみ', image: 'assets/pen/toy-plush.svg', price: 120 },
-];
 export const NEW_ITEM_PRICE = { food: 40, toy: 90 };
 export const SELF_DISCOUNT = 0.7; // 自分で描いた商品は3割引き
-export const PEN_FOODS = SHOP_START.filter(x => x.kind === 'food').map(x => ({ src: x.image, name: x.name }));
-export const PEN_TOYS = { ball: [{ src: 'assets/pen/toy-ball.svg', name: 'ボール' }], wand: [{ src: 'assets/pen/toy-wand.svg', name: '猫じゃらし' }], plush: [{ src: 'assets/pen/toy-plush.svg', name: 'ぬいぐるみ' }] };
 
-export const PEN_POSTERS = [
-  { src: 'assets/pen/poster-sun.svg', name: 'おひさま' },
-  { src: 'assets/pen/poster-star.svg', name: 'ほし' },
+// ---- 魔法のペンが描ける絵（設計書 6.1）----
+// 絵を足すときは、次の3つだけ
+//   1. 絵を public/assets/pen/ に置く（名前は <種類>-<英小文字の名前>.png または .svg）
+//   2. 下の PEN の、その種類の一覧に1行足す
+//   3. tests/pen-files.txt に、ファイル名を1行足す（npm test が、足し忘れと消し忘れを教えてくれる）
+// どの種類も { id, name, src } ＋ その種類だけの項目。id はその種類の中でかぶらない英小文字
+// 絵の決まり（これから足す絵）：正方形 512×512、背景は透明、上下左右に1割ほどの余白、手描きの質感（太めの線、べた塗り寄り）
+// 守ること：絵ファイルを消さない・名前を変えない（セーブには絵の場所が入っている）。選べなくしたいときは、行だけ消す
+// コラボ以外は仮素材。同じ名前のファイルで上書きすれば、本番の絵に差し替わる
+const pen = file => `assets/pen/${file}`;
+
+// コラボの相棒：1枚絵＋表情の差分7枚（設計書 3.8。art/collab/README.md）。collab の子は法的表示に名前が出る
+const collab = (id, name) => {
+  const f = face => pen(`vt-${id}-${face}.png`);
+  return {
+    id, name, src: f('normal'), collab: true,
+    faces: { talk: f('normalTalk'), smile: f('smile'), smileTalk: f('smileTalk'), happy: f('happy'), sad: f('sad'), angry: f('angry') },
+  };
+};
+
+export const PEN = {
+  // 相棒。faces：表情の差分（使う枠だけ。ない枠は代わりで埋まる。FACE_SLOTS）、credit：法的表示に出す表記
+  companion: [
+    collab('rotan', '龍惺ろたん'),
+    collab('fuwamu', '宵夢ふわむ'),
+    collab('miina', '春霞みぃな'),
+    { id: 'shiro', name: 'しろ', src: pen('human1.svg') },
+    { id: 'anzu', name: 'あんず', src: pen('human2.svg') },
+    { id: 'kurumi', name: 'くるみ', src: pen('human3.svg') },
+    ...['みるく', 'ミント', 'ちゃちゃ', 'こむぎ', 'もも', 'むぎ', 'すみ', 'ぎん', 'もこ', 'ましろ'].map((name, i) => ({ id: `cat${i}`, name, src: pen(`cat${i}.png`) })),
+  ],
+  // カフェの料理。cat：種類（CATEGORIES。お客さまはこの種類で頼む）、price：値段
+  dish: [
+    { id: 'hamburger', name: 'ハンバーガー', cat: 'meal', price: 240 },
+    { id: 'coffee', name: 'ドリップコーヒー', cat: 'drink', price: 140 },
+    { id: 'sandwich', name: 'サンドイッチ', cat: 'salty', price: 180 },
+    { id: 'cookie', name: 'チョコチップクッキー', cat: 'sweet', price: 180 },
+    { id: 'lemonade', name: 'レモネード', cat: 'drink', price: 190 },
+    { id: 'toast', name: 'バタートースト', cat: 'salty', price: 210 },
+    { id: 'pancake', name: 'いちごのパンケーキ', cat: 'sweet', price: 300 },
+    { id: 'soup', name: 'かぼちゃのスープ', cat: 'meal', price: 300 },
+    { id: 'omelette', name: 'オムライス', cat: 'meal', price: 420 },
+    { id: 'parfait', name: 'パフェ', cat: 'sweet', price: 360 },
+    { id: 'latte', name: 'カフェラテ', cat: 'drink', price: 260 },
+    { id: 'salad', name: 'サラダ', cat: 'salty', price: 280 },
+  ].map(d => ({ ...d, src: pen(`food-${d.id}.svg`) })),
+  // コンビニのごはん。shop：はじめからお店に並べるときの値段（なければ、描いたときだけ並ぶ）
+  food: [
+    { id: 'cookie', name: 'クッキー', src: pen('food-cookie.svg'), shop: 20 },
+    { id: 'omelette', name: 'オムライス', src: pen('food-omelette.svg'), shop: 40 },
+    { id: 'pancake', name: 'パンケーキ', src: pen('food-pancake.svg'), shop: 60 },
+  ],
+  // おもちゃ。toy：遊び方（TOY_TYPES）。shop はごはんと同じ
+  toy: [
+    { id: 'ball', name: 'ボール', src: pen('toy-ball.svg'), toy: 'ball', shop: 60 },
+    { id: 'wand', name: '猫じゃらし', src: pen('toy-wand.svg'), toy: 'wand', shop: 80 },
+    { id: 'plush', name: 'おさかなのぬいぐるみ', src: pen('toy-plush.svg'), toy: 'plush', shop: 120 },
+  ],
+  // おへやのポスター
+  poster: [
+    { id: 'sun', name: 'おひさま', src: pen('poster-sun.svg') },
+    { id: 'star', name: 'ほし', src: pen('poster-star.svg') },
+  ],
+};
+// カフェのメニューに、はじめから入っている料理（PEN.dish の id）
+export const STARTER_DISHES = ['hamburger', 'coffee', 'sandwich'];
+// コンビニに、はじめから並んでいる商品（PEN.food・PEN.toy の shop から作る）
+export const SHOP_START = [
+  ...PEN.food.filter(x => x.shop).map(x => ({ id: `s-${x.id}`, kind: 'food', name: x.name, image: x.src, price: x.shop })),
+  ...PEN.toy.filter(x => x.shop).map(x => ({ id: `s-${x.id}`, kind: 'toy', toy: x.toy, name: x.name, image: x.src, price: x.shop })),
 ];
 
 // ハラハラモード（3.5）。時間は試作用に短め
@@ -170,7 +169,7 @@ export const FEELING = {
 // ---- 法的表示（設定 → 法的表示）----
 // 外から持ってきたもの（ライブラリ・フォント・音など）を足したら、LEGAL_CREDITS に1行足す。
 //   { kind, name, by, license?, url?, licenseUrl? }  kind は LEGAL_KINDS のどれか。並びは LEGAL_KINDS の順
-// コラボの相棒は、ここには書かない。魔法のペンの相棒の一覧（VT_COMPANIONS など）の credit から自動で並ぶ（設計書 3.8）
+// コラボの相棒は、ここには書かない。魔法のペンの相棒（PEN.companion）の collab・credit から自動で並ぶ（設計書 3.8）
 export const LEGAL = {
   title: 'おえかき暮らし',
   copyright: '© 2026 SyafuChan3333',
@@ -199,8 +198,8 @@ export const LEGAL_CREDITS = [
 // 法的表示に並べる中身を、種類ごとにまとめて返す。
 // キャラクター：コラボの相棒（いまは名前だけ）と、credit を持つ魔法のペンの相棒
 export function legalSections() {
-  const chara = PEN_COMPANIONS
-    .filter(c => c.credit || VT_COMPANIONS.includes(c))
+  const chara = PEN.companion
+    .filter(c => c.credit || c.collab)
     .map(c => ({ kind: 'chara', name: c.name, by: c.credit || '' }));
   const all = [...chara, ...LEGAL_CREDITS];
   return Object.entries(LEGAL_KINDS)

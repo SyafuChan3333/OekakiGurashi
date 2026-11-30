@@ -1,5 +1,5 @@
 // ゲームの状態とルール。画面描画からは切り離す（6章）。
-import { PEN_DISHES, STARTER_DISHES, GUESTS, HOUSES, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, PEN_COMPANIONS, FACE_SLOTS, FEELING_FACE } from './data.js';
+import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE } from './data.js';
 
 const KEY = 'oekaki-kurashi-v2';
 export const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
@@ -37,7 +37,7 @@ export function newState() {
 }
 
 function penDish(id) {
-  const d = PEN_DISHES.find(x => x.id === id);
+  const d = PEN.dish.find(x => x.id === id);
   return { id: 'm-' + id, name: d.name, cat: d.cat, price: d.price, image: d.src, self: false, sold: 0 };
 }
 
@@ -165,7 +165,7 @@ export function feeling(s, now = Date.now()) {
 export function petFaces(s, f) {
   const p = s.pet;
   if (!p) return { still: null, talk: null };
-  const faces = p.faces || PEN_COMPANIONS.find(c => c.src === p.image)?.faces || {};
+  const faces = p.faces || PEN.companion.find(c => c.src === p.image)?.faces || {};
   const find = slot => slot && (faces[slot] ? slot : FACE_SLOTS[slot].backup.find(b => faces[b])) || null;
   const used = find(FEELING_FACE[f]);
   const talkSlot = used === null ? find('talk') : used === 'smile' ? find('smileTalk') : null;
