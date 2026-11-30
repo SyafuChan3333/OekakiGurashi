@@ -33,6 +33,9 @@ const P = {
   sofa: '<path d="M4 12V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M3 12h18v5H3zM5 17v2M19 17v2"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
 };
+// 3D の中に置く、アイコン入りの小さな吹き出しの絵（data URL）。カフェの奥の席のお客さまの頭の上に出す
+// 3D の中に置くので、手前の人に隠れる（お客さまと吹き出しが、お客さまの並び順どおりに重なる）
+export const markImage = n => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="162" viewBox="0 0 48 54"><path d="M18.5 38L24 51l5.5-13" fill="#fff7e4" stroke="#2f2a25" stroke-width="2.5" stroke-linejoin="round"/><circle cx="24" cy="22" r="19.5" fill="#fff7e4" stroke="#2f2a25" stroke-width="2.5"/><g transform="translate(12 10)" fill="none" stroke="#2f2a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</g></svg>`);
 export const icon = (n, size = 26) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 
 // ---- ポップアップ ----
@@ -88,13 +91,6 @@ export function say(who, text, ms = 3200) {
 }
 export function placeBubbles(anchors) {
   const top = Math.max($('.hud-top')?.getBoundingClientRect().bottom || 80, $('#status')?.getBoundingClientRect().bottom || 0, $('#alert:not([hidden])')?.getBoundingClientRect().bottom || 0) + 10;
-  // ほかの席のお客さまの吹き出し（頼みたい種類のアイコン）
-  document.querySelectorAll('.order-bubble').forEach((b, i) => {
-    const a = anchors.others?.[i];
-    if (!a) return;
-    b.style.transform = `translate(${a.x - b.offsetWidth / 2}px, ${a.y - b.offsetHeight - 4}px)`;
-    b.style.visibility = a.visible && a.y > top ? 'visible' : 'hidden';
-  });
   for (const who of ['pet', 'guest']) {
     const b = $(`#bubble-${who}`), a = anchors[who];
     if (!b || b.hidden || !a) continue;

@@ -51,7 +51,7 @@ try {
 
   // カフェ：最初のお客さまは甘いもの。魔法のペンで新しく描いて、作って（飾る）、出す
   await page.click('[data-page="cafe"]'); await wait(500);
-  check(r, 'カフェの奥の席に、待っているお客さまと頼みたい種類の吹き出し（小さな店は1人）', (await page.locator('.order-bubble svg').count()) === 1);
+  check(r, 'カフェの奥の席に、待っているお客さまと頼みたい種類の吹き出し（小さな店は1人）', (await page.getAttribute('#world', 'data-waiting')) === '1');
   await page.click('[data-a="menu"]'); await wait(200);
   await page.click('[data-act="new"]'); await wait(200);
   await page.click('[data-act="pen"]'); await wait(200);

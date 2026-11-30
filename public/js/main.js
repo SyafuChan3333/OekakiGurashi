@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
 import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING } from './data.js';
 import { World } from './scene.js';
-import { $, esc, icon, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
+import { $, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
 import { runMinigame } from './minigames.js';
 import { installInputGuards } from './input.js';
@@ -109,10 +109,10 @@ function syncPet() {
   showFeeling();
 }
 // 奥の席で待っているお客さま：絵と、頼みたい種類のアイコンの吹き出し（カフェのときだけ）
+// 吹き出しは 3D の中に置くので、手前のお客さまに隠れる（お客さまと吹き出しが、並び順どおりに重なる）
 function syncOthers() {
   const list = page === 'cafe' ? S.waitingGuests(state) : [];
-  world.setOthers(list.map(g => penSrc('companion', g.pen)));
-  $('#order-bubbles').innerHTML = list.map(g => `<div class="order-bubble" title="${esc(CATEGORIES[g.wants].name)}">${icon(CATEGORIES[g.wants].icon, 22)}</div>`).join('');
+  world.setOthers(list.map(g => ({ image: penSrc('companion', g.pen), mark: markImage(CATEGORIES[g.wants].icon) })));
 }
 function syncCafe() {
   syncOthers();

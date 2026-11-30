@@ -102,7 +102,9 @@ export class World {
     this.scene.add(this.pet.group, this.guest.group, this.dish.group, this.food.group);
     // カフェの奥の席で待っているお客さま（設計書 4.4。いま対応しているお客さまより小さく、奥に）
     this.others = Array.from({ length: OTHER_SEATS.length }, () => new Card(0.95));
-    this.others.forEach(c => this.scene.add(c.group));
+    // 頭の上の、頼みたい種類の吹き出し。3D の中に置くので、手前の人に隠れる（並び順どおりに重なる）
+    this.otherMarks = Array.from({ length: OTHER_SEATS.length }, () => new Card(0.45));
+    [...this.others, ...this.otherMarks].forEach(c => this.scene.add(c.group));
     this.petPos = new THREE.Vector3(0, 0, 0.5);
     this.petTarget = this.petPos.clone();
     this.wait = 1;
@@ -158,7 +160,7 @@ export class World {
   }
 
   clearStage() {
-    this.others?.forEach(c => c.set(null)); // 奥の席のお客さまは、カフェのときだけ
+    [...(this.others || []), ...(this.otherMarks || [])].forEach(c => c.set(null)); // 奥の席のお客さまは、カフェのときだけ
     this.otherTables = null;
     for (const o of [...this.stage.children]) {
       this.stage.remove(o);
@@ -273,14 +275,16 @@ export class World {
     this.petTarget.copy(this.petPos);
   }
   setGuest(url) { return this.guest.set(url); }
-  // 奥の席で待っているお客さまの絵（url の配列。足りない席は、テーブルごと隠す）
-  setOthers(urls) {
+  // 奥の席で待っているお客さま（{ image, mark } の配列。mark は頭の上の吹き出しの絵。足りない席は、テーブルごと隠す）
+  setOthers(list) {
     if (this.failed) return;
     this.others.forEach((c, i) => {
-      const on = this.mode === 'cafe' && !!urls[i];
-      c.set(on ? urls[i] : null);
+      const on = this.mode === 'cafe' && !!list[i];
+      c.set(on ? list[i].image : null);
+      this.otherMarks[i].set(on ? list[i].mark : null);
       this.otherTables?.[i]?.forEach(m => (m.visible = on));
     });
+    this.el.dataset.waiting = this.mode === 'cafe' ? list.length : 0;
   }
   setDish(url, where) {
     this.dish.set(url);
@@ -357,7 +361,13 @@ export class World {
       : moving ? wave(feel.hopRate) * feel.hop : Math.sin(t * 2) * 0.015 + (feel === FEEL_LOOKS.cheerful ? wave(4) * 0.04 : 0);
     this.pet.group.position.set(this.petPos.x, hop, this.petPos.z);
     this.face(this.pet.group); this.face(this.guest.group); this.face(this.dish.group); this.face(this.food.group);
-    this.others.forEach(c => this.face(c.group));
+    this.others.forEach((c, i) => {
+      this.face(c.group);
+      // 吹き出しは、そのお客さまの頭の少し上（ふわふわ）
+      const m = this.otherMarks[i].group, p = c.group.position;
+      m.position.set(p.x, c.height + 0.04 + Math.sin(t * 2 + i) * 0.02, p.z);
+      this.face(m);
+    });
     if (feel.turn && !this.forcedWalk) this.pet.group.rotation.y += feel.turn; // すねて、こちらを向かない
     // 表情の差分と口パク。差分がない子は、基本の絵のまま
     const talking = t < (this.talkUntil || 0);
@@ -408,7 +418,7 @@ export class World {
         const g = who.group, v = new THREE.Vector3(g.position.x, g.position.y + who.height * 1.02, g.position.z).project(this.camera);
         return { x: (v.x + 1) / 2 * this.el.clientWidth, y: (1 - v.y) / 2 * this.el.clientHeight, visible: g.visible };
       };
-      this.onAnchor({ pet: head(this.pet), guest: head(this.guest), others: this.others.map(head) });
+      this.onAnchor({ pet: head(this.pet), guest: head(this.guest) });
     }
   }
   face(g) { g.rotation.y = Math.atan2(this.camera.position.x - g.position.x, this.camera.position.z - g.position.z); }
