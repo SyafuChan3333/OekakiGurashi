@@ -77,7 +77,7 @@ const mf = S.newState(); S.createPet(mf, { name: 'm', personality: 'playful', im
 while (!S.menuFull(mf)) S.addDish(mf, { name: 'd' + mf.cafe.menu.length, cat: 'sweet', image: 'x', self: true, price: 100 });
 check(`メニューは${S.MENU_MAX}品でいっぱい`, mf.cafe.menu.length === S.MENU_MAX);
 while (!S.shopFull(mf)) S.addShopItem(mf, { kind: 'food', name: 'f', image: 'x', self: true });
-check(`商品は${S.SHOP_MAX}個でいっぱい`, mf.shop.length === S.SHOP_MAX);
+check(`商品は${S.SHOP_MAX}個でいっぱい`, S.shopItems(mf).length === S.SHOP_MAX);
 
 // 法的表示：コラボの相棒と、credit を持つ魔法のペンの相棒がキャラクターに並ぶ
 {
@@ -155,6 +155,21 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, mf.shop.length === S.SHOP_MAX)
   check('お客さま・店員さんの見た目が、魔法のペンの相棒から取り出せる', refs.every(id => D.penSrc('companion', id)), refs.filter(id => !D.penSrc('companion', id)).join(' '));
   const gone = used.filter(f => !exists(`assets/pen/${f}`));
   check('いままでに使った絵ファイルが消えていない（tests/pen-history.txt）', !gone.length, gone.join(' '));
+}
+
+// コンビニ：はじめからある商品はセーブに写さない（設計書 6.1）。PEN に足した商品は、いまのセーブにも並ぶ
+{
+  const D = await import('../public/js/data.js');
+  const sh = S.newState();
+  check('はじめからある商品は、セーブに入っていない', sh.shop.length === 0 && S.shopItems(sh).length === D.SHOP_START.length);
+  D.SHOP_START.push({ id: 's-test', kind: 'food', name: 'ためし', image: 'x', price: 10, self: false });
+  check('はじめからある商品を足すと、いまのセーブのお店にも並ぶ', S.shopItems(sh).some(x => x.id === 's-test'));
+  D.SHOP_START.pop();
+  sh.coins = 999; const had = sh.bag['s-omelette'] || 0; S.buyItem(sh, 's-omelette');
+  check('はじめからある商品も買えて、バッグに入る', sh.bag['s-omelette'] === had + 1 && S.bagItems(sh, 'food').some(x => x.id === 's-omelette'));
+  const old = S.newState(); old.shop = [...D.SHOP_START, { id: 's-mine', kind: 'food', name: 'わたしの', image: 'x', self: true, price: 28 }];
+  S.upgrade(old);
+  check('以前のセーブに写っていた、はじめからの商品は外し、自分で足した商品は残す', old.shop.length === 1 && old.shop[0].id === 's-mine');
 }
 
 const ng = results.filter(r => !r).length;

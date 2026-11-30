@@ -15,7 +15,7 @@ export function newState() {
     pet: null,            // { name, personality, image, self, createdDay }
     stats: { hunger: 70, mood: 70, bond: 30 },
     care: { dirty: 0, sick: 0, lonely: 0, status: 'ok' }, // status: ok | sick | escaped | gone
-    shop: SHOP_START.map(x => ({ ...x, self: false })), // コンビニの商品
+    shop: [], // コンビニに自分で足した商品だけ。はじめからある商品は SHOP_START から読む（shopItems。設計書 6.1）
     bag: { 's-cookie': 2, 's-ball': 1 }, // 持ち物（はじめはクッキー2つとボール） { 商品id: 個数 }。おもちゃは1つあれば何度でも遊べる
     posters: [],          // 描いたポスター [{ id, image, self, drawnDay, drawnAt, pen? }]（設計書 3.9）
     poster: null,         // 飾っているポスターの id（なければ null）
@@ -104,9 +104,12 @@ export async function wipe() {
   try { localStorage.removeItem(KEY); } catch {}
 }
 export const valid = s => !!s && s.v === 1 && typeof s.day === 'number' && s.cafe && Array.isArray(s.cafe.menu);
-// 古いセーブに足りない項目を補う
+// 古いセーブに足りない項目を補い、古い形を直す
+// 正式リリースまでの仮の補正。本来はセーブの移行（マイグレーション）にあたるので、正式リリースのときに、
+// 版ごとの「移行の段」{ from, to, run } の一覧に置き換える（設計書 6章）。ここに足す処理も、そのとき整理する
 export function upgrade(s) {
-  s.shop ??= SHOP_START.map(x => ({ ...x, self: false }));
+  // 以前のセーブは、はじめからある商品もセーブに写していた → 外す（はじめからある商品は SHOP_START から読む）
+  s.shop = (s.shop ?? []).filter(x => !SHOP_START.some(b => b.id === x.id));
   // 以前のセーブは、飾っていたポスターの絵そのものを poster に持っていた → 一覧の1枚目に移して飾る（設計書 3.9）
   s.posters ??= [];
   if (s.poster && typeof s.poster === 'object') {
@@ -123,7 +126,7 @@ export function upgrade(s) {
 // 上限の数と、いっぱいのときの扱いは未決（設計書 8章）
 export const MENU_MAX = 12, SHOP_MAX = 24;
 export const menuFull = s => s.cafe.menu.length >= MENU_MAX;
-export const shopFull = s => s.shop.length >= SHOP_MAX;
+export const shopFull = s => shopItems(s).length >= SHOP_MAX;
 
 // ---- 倍率（ハラハラモード） ----
 export const gainRate = s => (s.mode === 'harahara' ? HARAHARA.multiplier : 1);
@@ -174,9 +177,12 @@ export function petFaces(s, f) {
 
 // ---- お世話 ----
 // ---- コンビニとバッグ ----
+// お店に並ぶ商品：はじめからある商品（SHOP_START。data.js の PEN から作る）＋ 自分で足した商品（セーブ）
+// はじめからある商品をセーブに写さないので、PEN に shop を足せば、いま遊んでいる人のお店にも並ぶ
+export const shopItems = s => [...SHOP_START, ...s.shop];
 export const priceOf = item => item.price;
 export function buyItem(s, id) {
-  const it = s.shop.find(x => x.id === id);
+  const it = shopItems(s).find(x => x.id === id);
   if (!it) throw Error('商品が見つかりません');
   if (it.kind === 'toy' && s.bag[id]) throw Error('もう持っています');
   if (s.coins < it.price) throw Error(`コインが足りません（${it.price}コイン）`);
@@ -191,10 +197,10 @@ export function addShopItem(s, { kind, toy, name, image, self }) {
   s.shop.push(it);
   return it;
 }
-export const bagItems = (s, kind) => s.shop.filter(x => x.kind === kind && s.bag[x.id] > 0);
+export const bagItems = (s, kind) => shopItems(s).filter(x => x.kind === kind && s.bag[x.id] > 0);
 export function useFood(s, id) {
   const no = canAct(s); if (no) throw Error(no);
-  const it = s.shop.find(x => x.id === id);
+  const it = shopItems(s).find(x => x.id === id);
   if (!it || !(s.bag[id] > 0)) throw Error('バッグに入っていません');
   s.bag[id]--;
   gain(s, 'hunger', 30);
@@ -204,7 +210,7 @@ export function useFood(s, id) {
 }
 export function toyFor(s, id) {
   const no = canAct(s); if (no) throw Error(no);
-  const it = s.shop.find(x => x.id === id);
+  const it = shopItems(s).find(x => x.id === id);
   if (!it || !(s.bag[id] > 0)) throw Error('バッグに入っていません');
   return it;
 }

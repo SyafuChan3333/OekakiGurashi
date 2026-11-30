@@ -118,10 +118,10 @@ export const penSrc = (kind, id) => PEN[kind].find(x => x.id === id)?.src;
 export const SHOP_CLERK = 'cat7';
 // カフェのメニューに、はじめから入っている料理（PEN.dish の id）
 export const STARTER_DISHES = ['hamburger', 'coffee', 'sandwich'];
-// コンビニに、はじめから並んでいる商品（PEN.food・PEN.toy の shop から作る）
+// コンビニに、はじめから並んでいる商品（PEN.food・PEN.toy の shop から作る）。セーブには写さない（store.js の shopItems）
 export const SHOP_START = [
-  ...PEN.food.filter(x => x.shop).map(x => ({ id: `s-${x.id}`, kind: 'food', name: x.name, image: x.src, price: x.shop })),
-  ...PEN.toy.filter(x => x.shop).map(x => ({ id: `s-${x.id}`, kind: 'toy', toy: x.toy, name: x.name, image: x.src, price: x.shop })),
+  ...PEN.food.filter(x => x.shop).map(x => ({ id: `s-${x.id}`, kind: 'food', name: x.name, image: x.src, price: x.shop, self: false })),
+  ...PEN.toy.filter(x => x.shop).map(x => ({ id: `s-${x.id}`, kind: 'toy', toy: x.toy, name: x.name, image: x.src, price: x.shop, self: false })),
 ];
 
 // ハラハラモード（3.5）。時間は試作用に短め
