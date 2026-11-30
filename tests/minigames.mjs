@@ -1,6 +1,6 @@
 // ミニゲームをひとつずつ開いて、描画されること・やめると { done:false } が返ることを確かめる。
 // 迎えに行く（かくれんぼ）とぬいぐるみは、最後まで遊んで { done:true } が返ることも確かめる。
-import { open, check, finish, OUT } from './helpers.mjs';
+import { open, passSplash, check, finish, OUT } from './helpers.mjs';
 
 const { page, errors, close } = await open();
 const r = [];
@@ -15,8 +15,8 @@ const GAMES = [
 ];
 const start = (file, fn, args) => page.evaluate(`window._r = undefined; import('./js/${file}').then(m => m.${fn}(${args})).then(v => window._r = v); null`);
 const P = async (x, y) => { const b = await page.locator('.mg-canvas').boundingBox(); return [b.x + x / 512 * b.width, b.y + y / 512 * b.height]; };
-// 起動画面の上で遊ぶと隠れるので、先に消しておく
-await page.waitForSelector('#splash.ready', { timeout: 10000 }); await page.click('#splash'); await page.waitForSelector('#splash', { state: 'detached' });
+// 起動画面の上で遊ぶと隠れるので、先に消しておく。起動が終わってから（はじめかたのポップアップが出てから）、それを隠す
+await passSplash(page);
 await page.evaluate(() => document.getElementById('modal-root').hidden = true);
 
 for (const [name, file, fn, args] of GAMES) {

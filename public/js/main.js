@@ -79,6 +79,7 @@ async function init() {
   await checkSave();
   setInterval(loop, 1000); // 時間が進むのは、タップしてはじめてから
   if (!state.started) startFlow();
+  document.body.dataset.ready = '1'; // 起動が終わった印（テストはこれを待ってから確かめる）
 }
 
 function go(p) {
