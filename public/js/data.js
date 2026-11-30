@@ -7,11 +7,12 @@ export const PERSONALITIES = [
   { id: 'clingy', name: 'あまえんぼ', note: 'きみのそばにいたがる', speed: 0.8, wait: [3, 6] },
 ];
 
+// 料理の種類。icon は、ほかの席で待っているお客さまの吹き出しに出す（ui.js のアイコン）
 export const CATEGORIES = {
-  sweet: { name: '甘いもの' },
-  drink: { name: '飲みもの' },
-  meal: { name: 'ごはんもの' },
-  salty: { name: 'しょっぱいもの' },
+  sweet: { name: '甘いもの', icon: 'sweet' },
+  drink: { name: '飲みもの', icon: 'drink' },
+  meal: { name: 'ごはんもの', icon: 'bowl' },
+  salty: { name: 'しょっぱいもの', icon: 'salty' },
 };
 
 // お客さま。pen：見た目に使う魔法のペンの相棒（PEN.companion の id。penSrc で絵を取り出す）。セリフは話し手ごとに口調を変える（5.2）
@@ -32,10 +33,11 @@ export const HOUSES = [
 ];
 
 // カフェの増築（3段階）
+// seats：いま対応しているお客さまのほかに、待っているお客さまの席の数（奥の席に座って、頼みたい種類を吹き出しで出す）
 export const CAFE_LEVELS = [
-  { name: '小さな店', price: 0, bonus: 1 },
-  { name: '二間の店', price: 800, bonus: 1.2 },
-  { name: 'テラスのある店', price: 2500, bonus: 1.5 },
+  { name: '小さな店', price: 0, bonus: 1, seats: 1 },
+  { name: '二間の店', price: 800, bonus: 1.2, seats: 2 },
+  { name: 'テラスのある店', price: 2500, bonus: 1.5, seats: 3 },
 ];
 
 // コンビニ（3章）。おもちゃは遊び方の種類で分ける。商品は描くと増やせて、自分で描いたものは割引になる

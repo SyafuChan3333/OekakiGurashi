@@ -3,6 +3,9 @@ export const $ = s => document.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const P = {
+  sweet: '<path d="M5 11h14l-2 9H7z"/><path d="M6 11c0-3 3-5 6-5s6 2 6 5"/><path d="M12 6V4"/>',
+  drink: '<path d="M6 8h11l-1.5 12h-8z"/><path d="M17 11h1.5a2 2 0 0 1 0 4H16.5"/><path d="M10 5c0-1 1-1 1-2M13 5c0-1 1-1 1-2"/>',
+  salty: '<path d="M12 4L4 19h16z"/><path d="M8.5 13h7v6h-7z"/>',
   bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4"/>',
   ball: '<circle cx="12" cy="12" r="8"/><path d="M5 9c4 2 10 2 14 0M5 15c4-2 10-2 14 0"/>',
   pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/>',
@@ -85,6 +88,13 @@ export function say(who, text, ms = 3200) {
 }
 export function placeBubbles(anchors) {
   const top = Math.max($('.hud-top')?.getBoundingClientRect().bottom || 80, $('#status')?.getBoundingClientRect().bottom || 0, $('#alert:not([hidden])')?.getBoundingClientRect().bottom || 0) + 10;
+  // ほかの席のお客さまの吹き出し（頼みたい種類のアイコン）
+  document.querySelectorAll('.order-bubble').forEach((b, i) => {
+    const a = anchors.others?.[i];
+    if (!a) return;
+    b.style.transform = `translate(${a.x - b.offsetWidth / 2}px, ${a.y - b.offsetHeight - 4}px)`;
+    b.style.visibility = a.visible && a.y > top ? 'visible' : 'hidden';
+  });
   for (const who of ['pet', 'guest']) {
     const b = $(`#bubble-${who}`), a = anchors[who];
     if (!b || b.hidden || !a) continue;

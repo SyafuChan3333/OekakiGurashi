@@ -172,6 +172,16 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, S.shopItems(mf).length === S.S
   check('以前のセーブに写っていた、はじめからの商品は外し、自分で足した商品は残す', old.shop.length === 1 && old.shop[0].id === 's-mine');
 }
 
+// カフェの奥の席：待っているお客さまは、このあと順に来る人。数は店の大きさで決まる
+{
+  const D = await import('../public/js/data.js');
+  const cf = S.newState();
+  const w = S.waitingGuests(cf);
+  check('小さな店では1人が待っている', w.length === 1 && w[0] === D.GUESTS[1]);
+  cf.cafe.level = 2;
+  check('テラスのある店では3人が待っていて、次に来るのは先頭の人', S.waitingGuests(cf).length === 3 && (S.nextGuest(cf), S.guest(cf) === D.GUESTS[1]));
+}
+
 const ng = results.filter(r => !r).length;
 console.log(ng ? `\n${ng} 件 NG` : '\nすべて ok');
 process.exitCode = ng ? 1 : 0;

@@ -294,6 +294,8 @@ export const canTouchUp = s => !!s.pet?.self;
 
 // ---- カフェ ----
 export const guest = s => GUESTS[s.cafe.guestNo % GUESTS.length];
+// 待っているお客さま（このあと順に来る人）。奥の席に座っている。数は店の大きさで決まる
+export const waitingGuests = s => Array.from({ length: CAFE_LEVELS[s.cafe.level].seats }, (_, i) => GUESTS[(s.cafe.guestNo + 1 + i) % GUESTS.length]);
 export const matches = s => s.cafe.menu.filter(m => m.cat === guest(s).wants);
 export function pickDish(s, id) {
   const m = s.cafe.menu.find(x => x.id === id);

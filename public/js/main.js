@@ -85,6 +85,7 @@ function go(p) {
   page = p;
   if (p === 'room') { world.showRoom(house(), S.currentPoster(state)?.image); setScene('room'); }
   if (p === 'cafe') { world.showCafe(state.cafe.level); world.setGuest(guestPic()); setScene('cafe'); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
+  if (p !== 'cafe') syncOthers(); // 奥の席の吹き出しを片づける
   if (p === 'shop') { world.showShop(); world.setGuest(penSrc('companion', SHOP_CLERK)); setScene('shop'); say('guest', 'いらっしゃいませ〜', 2500); }
   if (p === 'house') { houseView = HOUSES.findIndex(h => h.id === state.house); world.showRoom(HOUSES[houseView], S.currentPoster(state)?.image); }
   if (p !== 'cafe' && p !== 'shop') say('guest', '');
@@ -107,7 +108,14 @@ function syncPet() {
   world.hidePet(gone || !state.started);
   showFeeling();
 }
+// 奥の席で待っているお客さま：絵と、頼みたい種類のアイコンの吹き出し（カフェのときだけ）
+function syncOthers() {
+  const list = page === 'cafe' ? S.waitingGuests(state) : [];
+  world.setOthers(list.map(g => penSrc('companion', g.pen)));
+  $('#order-bubbles').innerHTML = list.map(g => `<div class="order-bubble" title="${esc(CATEGORIES[g.wants].name)}">${icon(CATEGORIES[g.wants].icon, 22)}</div>`).join('');
+}
 function syncCafe() {
+  syncOthers();
   const c = state.cafe, dish = c.menu.find(m => m.id === c.picked);
   if (c.step === 'order') { world.setDish(null); }
   if (c.step === 'made') world.setDish(dish.image, 'pet');

@@ -39,6 +39,10 @@ const FEEL_LOOKS = {
   sulky: { mark: 'assets/pen/feel-puku.svg', pop: 1.8, hop: 0.05, hopRate: 16, speed: 0, rest: 1, turn: 0.9, stay: true },
 };
 
+// カフェの奥の席：待っているお客さまの立つ位置（x, z）。テーブルはその左に置く
+// いま対応しているお客さま（右手前）とその吹き出しに重ならないよう、画面の左奥にまとめる。店が大きくなるほど増える
+const OTHER_SEATS = [[-0.45, -1.75], [-1.5, -1.35], [-1.1, -2.45]];
+
 // 絵を貼る板。下端が足元になるように置く
 class Card {
   constructor(height) {
@@ -96,6 +100,9 @@ export class World {
     this.dish = new Card(0.55);
     this.food = new Card(0.45);
     this.scene.add(this.pet.group, this.guest.group, this.dish.group, this.food.group);
+    // カフェの奥の席で待っているお客さま（設計書 4.4。いま対応しているお客さまより小さく、奥に）
+    this.others = Array.from({ length: OTHER_SEATS.length }, () => new Card(0.95));
+    this.others.forEach(c => this.scene.add(c.group));
     this.petPos = new THREE.Vector3(0, 0, 0.5);
     this.petTarget = this.petPos.clone();
     this.wait = 1;
@@ -151,6 +158,8 @@ export class World {
   }
 
   clearStage() {
+    this.others?.forEach(c => c.set(null)); // 奥の席のお客さまは、カフェのときだけ
+    this.otherTables = null;
     for (const o of [...this.stage.children]) {
       this.stage.remove(o);
       o.traverse(m => { m.geometry?.dispose(); if (m.material && !m.material.map?.isCanvasTexture) m.material.dispose?.(); });
@@ -218,15 +227,22 @@ export class World {
     this.scene.background = new THREE.Color('#e6eadb');
     this.box(12, 0.1, 12, '#c9a77f', 0, -0.05, 0);
     this.box(12, 3.4, 0.1, '#e6eadb', 0, 1.7, -2.6);
-    this.box(3.2, 1.0, 0.8, '#a9795a', -2.2, 0.5, -1.9);
-    this.box(3.3, 0.08, 0.9, '#e8d6bb', -2.2, 1.04, -1.9);
+    // カウンターは右奥（左奥は、待っているお客さまの席）
+    this.box(3.2, 1.0, 0.8, '#a9795a', 2.7, 0.5, -2.0);
+    this.box(3.3, 0.08, 0.9, '#e8d6bb', 2.7, 1.04, -2.0);
     // テーブルは小さく低めに。お客さまはテーブルの横に立って全身が見えるようにする
     this.cyl(0.5, 0.05, '#f3ead9', 0.15, 0.55, -0.35);
     this.cyl(0.06, 0.53, '#5b4a3e', 0.15, 0.27, -0.35);
-    if (level >= 1) this.box(1.4, 1.6, 0.2, '#b9cfae', 2.6, 0.8, -2.4);
+    if (level >= 1) this.box(1.4, 1.6, 0.2, '#b9cfae', -2.6, 0.8, -2.4);
     if (level >= 2) { this.cyl(0.9, 0.05, '#e1b7a8', 3.2, 2.6, -1.8); this.cyl(0.04, 2.6, '#5b4a3e', 3.2, 1.3, -1.8); }
     this.guest.group.position.set(1.15, 0, -0.55);
     this.dish.group.position.set(0.15, 0.57, -0.3);
+    // 奥の席：小さなテーブルと、その横に立つお客さま（何人座るかは setOthers）
+    this.otherTables = OTHER_SEATS.map(([x, z]) => {
+      const top = this.cyl(0.36, 0.05, '#f3ead9', x - 0.55, 0.5, z + 0.05), leg = this.cyl(0.05, 0.48, '#5b4a3e', x - 0.55, 0.25, z + 0.05);
+      return [top, leg];
+    });
+    OTHER_SEATS.forEach(([x, z], i) => this.others[i].group.position.set(x, 0, z));
     this.food.set(null);
     this.camBase = { pos: new THREE.Vector3(0.3, 2.0, 4.3), look: new THREE.Vector3(0.25, 0.75, -0.4) };
     this.petPos.set(-0.9, 0, 0.7);
@@ -257,6 +273,15 @@ export class World {
     this.petTarget.copy(this.petPos);
   }
   setGuest(url) { return this.guest.set(url); }
+  // 奥の席で待っているお客さまの絵（url の配列。足りない席は、テーブルごと隠す）
+  setOthers(urls) {
+    if (this.failed) return;
+    this.others.forEach((c, i) => {
+      const on = this.mode === 'cafe' && !!urls[i];
+      c.set(on ? urls[i] : null);
+      this.otherTables?.[i]?.forEach(m => (m.visible = on));
+    });
+  }
   setDish(url, where) {
     this.dish.set(url);
     this.dishWhere = where; // 'pet' | 'table'
@@ -332,6 +357,7 @@ export class World {
       : moving ? wave(feel.hopRate) * feel.hop : Math.sin(t * 2) * 0.015 + (feel === FEEL_LOOKS.cheerful ? wave(4) * 0.04 : 0);
     this.pet.group.position.set(this.petPos.x, hop, this.petPos.z);
     this.face(this.pet.group); this.face(this.guest.group); this.face(this.dish.group); this.face(this.food.group);
+    this.others.forEach(c => this.face(c.group));
     if (feel.turn && !this.forcedWalk) this.pet.group.rotation.y += feel.turn; // すねて、こちらを向かない
     // 表情の差分と口パク。差分がない子は、基本の絵のまま
     const talking = t < (this.talkUntil || 0);
@@ -382,7 +408,7 @@ export class World {
         const g = who.group, v = new THREE.Vector3(g.position.x, g.position.y + who.height * 1.02, g.position.z).project(this.camera);
         return { x: (v.x + 1) / 2 * this.el.clientWidth, y: (1 - v.y) / 2 * this.el.clientHeight, visible: g.visible };
       };
-      this.onAnchor({ pet: head(this.pet), guest: head(this.guest) });
+      this.onAnchor({ pet: head(this.pet), guest: head(this.guest), others: this.others.map(head) });
     }
   }
   face(g) { g.rotation.y = Math.atan2(this.camera.position.x - g.position.x, this.camera.position.z - g.position.z); }

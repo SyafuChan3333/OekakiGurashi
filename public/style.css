@@ -99,6 +99,12 @@ img { -webkit-user-drag: none; }
   font-size: 18px; line-height: 1.45; pointer-events: none; box-shadow: none;
 }
 .bubble.guest { background: #fff7e4; }
+/* カフェの奥の席：頼みたい種類だけを小さな吹き出しで */
+.order-bubble {
+  position: fixed; left: 0; top: 0; width: 36px; height: 36px; display: grid; place-items: center; pointer-events: none;
+  background: #fff7e4; border: 2.5px solid var(--ink); border-radius: 50%; visibility: hidden;
+}
+.order-bubble::after { content: ''; position: absolute; bottom: -7px; left: 50%; width: 8px; height: 8px; margin-left: -4px; background: #fff7e4; border-right: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink); transform: rotate(45deg); }
 .float {
   position: fixed; left: 50%; top: 40%; font-size: 30px; font-weight: 700; background: #f5d77a; border: 2.5px solid var(--ink);
   border-radius: 12px; padding: 2px 12px; animation: floatUp 1.4s ease-out forwards; pointer-events: none;
