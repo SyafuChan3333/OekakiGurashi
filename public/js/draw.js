@@ -73,7 +73,7 @@ export function drawFlow({ title, gallery = [], base = null, note = '', closable
               const on = el.getAttribute('aria-pressed') !== 'true';
               el.setAttribute('aria-pressed', on);
               g.src = toImage(on ? eraseWhite(g.sample) : g.sample);
-              document.querySelector('.sheet .paper img').src = g.src;
+              $('.sheet .paper img').src = g.src;
               return;
             }
             if (act === 'ok') done(g.sample ? { image: g.src, self: false, name: '', sample: true } : { image: g.src, self: false, name: g.name, pen: g });

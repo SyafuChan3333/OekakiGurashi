@@ -2,9 +2,10 @@
 // 最初のタップは音を鳴らせるようにする役目も兼ねる（iPhone はタップするまで音が出ない）。
 // 遊んだことがある人には、その子の絵を出して迎える。
 import { play } from './audio.js';
+import { $ } from './ui.js';
 
 export function splashReady(petImage) {
-  const el = document.getElementById('splash');
+  const el = $('#splash');
   if (!el) return Promise.resolve();
   const drawn = new Promise(res => {
     const text = el.querySelector('.sp-text');

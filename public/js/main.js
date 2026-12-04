@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
 import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING } from './data.js';
 import { World } from './scene.js';
-import { $, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
+import { $, $$, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
 import { runMinigame } from './minigames.js';
 import { installInputGuards } from './input.js';
@@ -137,7 +137,7 @@ function renderHUD() {
   $('#coins').textContent = state.coins.toLocaleString();
   $('#day').textContent = `${state.day}日目`;
   $('#mode-chip').hidden = state.mode !== 'harahara';
-  document.querySelectorAll('#places [data-page]').forEach(b => b.setAttribute('aria-current', b.dataset.page === (page === 'house' ? 'room' : page) ? 'page' : 'false'));
+  $$('#places [data-page]').forEach(b => b.setAttribute('aria-current', b.dataset.page === (page === 'house' ? 'room' : page) ? 'page' : 'false'));
   const st = $('#status');
   if (!state.started) { st.innerHTML = ''; }
   else if (page === 'room') {
@@ -575,7 +575,7 @@ function startFlow() {
     onAct: async (a, el) => {
       if (a === 'p') {
         pers = el.dataset.id;
-        document.querySelectorAll('.pers').forEach(b => { const on = b === el; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); });
+        $$('.pers').forEach(b => { const on = b === el; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); });
         return;
       }
       name = $('#pet-name').value.trim(); // もどるときも、入れかけの名前は残す
