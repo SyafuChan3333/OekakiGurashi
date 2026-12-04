@@ -1,5 +1,5 @@
 // ゲームの状態とルール。画面描画からは切り離す（6章）。
-import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE } from './data.js';
+import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
 
 const KEY = 'oekaki-kurashi-v2';
 export const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
@@ -27,6 +27,7 @@ export function newState() {
       guestNo: 0,
       picked: null,
       step: 'order',      // order | made | served
+      waited: 0,          // いまのお客さまを待たせている秒数（カフェにいる間だけ数える）
     },
     served: 0,
     memories: [],         // 手直し前の絵・お別れした子（スケッチブックに並ぶ。名前は互換のため memories のまま）
@@ -254,15 +255,22 @@ export function tick(s, dt, place = 'room') {
   const c = s.care;
   c.dirty += dt;
   c.lonely += dt * (FEELING.lonelyRate[place] ?? 1);
+  // カフェにいて、まだ出せていない間だけ、お客さまの待ち時間を数える。CAFE_WAIT 秒をこえたとき1回だけ知らせる
+  let waitEv = null; // ほかの出来事（病気など）がなければ、これを返す
+  if (place === 'cafe' && s.cafe.step !== 'served') {
+    const before = s.cafe.waited ?? 0;
+    s.cafe.waited = before + dt;
+    if (before < CAFE_WAIT && s.cafe.waited >= CAFE_WAIT) waitEv = 'cafe-wait';
+  }
   s.stats.hunger = clamp(s.stats.hunger - dt * 0.05);
-  if (s.mode !== 'harahara') return c.dirty > HARAHARA.dirtyToSick && Math.floor(c.dirty) % 60 === 0 ? 'dirty-hint' : null;
+  if (s.mode !== 'harahara') return c.dirty > HARAHARA.dirtyToSick && Math.floor(c.dirty) % 60 === 0 ? 'dirty-hint' : waitEv;
   if (c.status === 'ok' && c.dirty >= HARAHARA.dirtyToSick) { c.status = 'sick'; c.sick = 0; return 'sick'; }
   if (c.status === 'sick') {
     c.sick += dt;
     if (c.sick >= HARAHARA.sickToGone) { farewell(s); return 'gone'; }
   }
   if (c.status === 'ok' && c.lonely >= HARAHARA.lonelyToEscape && (s.stats.bond < 40 || s.stats.mood < 30)) { c.status = 'escaped'; return 'escaped'; }
-  return null;
+  return waitEv;
 }
 export function bringBack(s) { s.care.status = 'ok'; s.care.lonely = 0; gain(s, 'bond', 3); }
 
@@ -329,6 +337,7 @@ export function serveDish(s) {
 export function nextGuest(s) {
   s.cafe.guestNo++;
   s.cafe.step = 'order';
+  s.cafe.waited = 0;
   s.cafe.picked = null;
 }
 export function addDish(s, { name, cat, image, self, price }) {

@@ -91,6 +91,14 @@ try {
   await page.waitForSelector('#bubble-guest:not([hidden])', { timeout: 5000 }); // 待つ：次のお客さまが席に着いて話し始める（scene.js の GUEST_MOVE で約0.75秒）
   check(r, '次のお客さまは、席に着いたら話し始める', await page.locator('#bubble-guest:not([hidden])').count());
 
+  // 待たせすぎ：お客さまがひとこと言って、少ししたら注文のセリフに戻る（設計書 4.4）
+  await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-wait"]'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
+  await page.locator('#bubble-guest', { hasText: 'のど、ひりひり' }).waitFor({ timeout: 5000 }); // 待つ：1秒ごとの時計が進み、待ちすぎのひとことが出る
+  check(r, '待たせすぎると、お客さまがひとこと言う', true);
+  await page.locator('#bubble-guest', { hasText: 'のど、からから' }).waitFor({ timeout: 6000 }); // 待つ：少ししたら注文のセリフに戻る（4秒）
+  check(r, '少ししたら、注文のセリフに戻る', true);
+
   // コンビニ
   await page.click('[data-page="shop"]'); await wait(400); // 待つ：コンビニへの切り替え（暫定：秒数）
   await page.click('[data-a="buy"]'); await waitForModalSelector('[data-act="buy"]'); // 待つ：買うポップアップが開く

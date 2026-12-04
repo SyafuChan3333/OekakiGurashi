@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
-import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING } from './data.js';
+import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING, CAFE_WAIT } from './data.js';
 import { World } from './scene.js';
 import { $, $$, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
@@ -113,6 +113,12 @@ function syncPet() {
 function syncQueue() {
   if (page !== 'cafe') return;
   world.setQueue(S.cafeQueue(state).map(({ no, guest: g }, i) => ({ no, image: penSrc('companion', g.pen), mark: i ? markImage(CATEGORIES[g.wants].icon) : null })));
+}
+// 待たせすぎ：お客さまがひとこと言って、少ししたら注文のセリフに戻る（設計書 4.4）
+function waitTooLong() {
+  const no = state.cafe.guestNo, g = S.guest(state);
+  say('guest', esc(g.wait), 0);
+  setTimeout(() => { if (page === 'cafe' && state.cafe.guestNo === no && state.cafe.step !== 'served') say('guest', esc(g.ask), 0); }, 4000);
 }
 function syncCafe() {
   syncQueue();
@@ -652,6 +658,7 @@ function settings() {
       <button class="btn wide" data-act="dbg-gone">お別れの直前にする（ハラハラモードのとき）</button>
       <button class="btn wide" data-act="dbg-dirty">よごれた状態にする（もうすぐ具合が悪くなる）</button>
       <button class="btn wide" data-act="dbg-lonely">さみしい状態にする（ハラハラモードではすねる）</button>
+      <button class="btn wide" data-act="dbg-wait">お客さまを待たせすぎにする（カフェで、もうすぐ）</button>
       <button class="btn wide" data-act="dbg-coins">コイン ＋1000</button>
       <button class="btn wide" data-act="dbg-day">次の日にする</button>
       <button class="btn wide" data-act="dbg-savefail">${saveFailing ? 'セーブの失敗をやめる' : 'セーブの失敗をためす'}</button>
@@ -676,6 +683,7 @@ function settings() {
         if (a === 'dbg-sick') { c.status = 'sick'; c.sick = 0; toast('具合が悪い状態にしました'); }
         if (a === 'dbg-gone') { c.status = 'sick'; c.sick = HARAHARA.sickToGone - 5; toast('5秒ほどでお別れします（ハラハラモードのとき）'); }
         if (a === 'dbg-dirty') { c.status = 'ok'; c.dirty = HARAHARA.dirtyToSick - 5; toast('5秒ほどで具合が悪くなります（ハラハラモードのとき）'); }
+        if (a === 'dbg-wait') { state.cafe.waited = CAFE_WAIT - 2; toast('2秒ほどで、お客さまがひとこと言います（カフェにいるとき）'); }
         if (a === 'dbg-lonely') { c.lonely = Math.max(c.lonely, FEELING.lonely); toast('さみしい状態にしました。なでると戻ります'); }
         if (a === 'dbg-coins') { state.coins += 1000; toast('コインを1000ふやしました'); }
         if (a === 'dbg-day') { S.nextDay(state); toast(`${state.day}日目にしました`); }
@@ -741,6 +749,7 @@ function loop() {
   if (ev === 'escaped') { syncPet(); toast(`${state.pet.name}が外へ出てしまった`); }
   if (ev === 'gone') { syncPet(); }
   if (ev === 'dirty-hint') say('pet', LINES.dirty);
+  if (ev === 'cafe-wait' && page === 'cafe') waitTooLong();
   if (!ev && Math.random() < 0.04 && page === 'room' && state.stats.hunger < 30) say('pet', LINES.hungry);
   if (ev || state.care.status === 'sick') renderHUD();
   else if (page === 'room' && feelingKey() !== shownFeeling) renderHUD();
