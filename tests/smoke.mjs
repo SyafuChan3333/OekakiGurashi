@@ -1,5 +1,5 @@
 // 通しプレイ：起動 → 相棒を迎える → おへや → カフェで1人に出す → コンビニ → 設定（セーブ）→ ハラハラの出来事
-import { open, passSplash, check, finish, OUT } from './helpers.mjs';
+import { open, passSplash, check, finish, selfContained, waitForPage, OUT } from './helpers.mjs';
 
 const { page, errors, close } = await open({ query: '?debug' });
 const r = [];
@@ -12,10 +12,13 @@ const wait = ms => page.waitForTimeout(ms);
 const waitForModalSelector = sel => page.waitForSelector(`#modal-root:not([hidden]) ${sel}`);
 const waitForModalClosed = () => page.waitForSelector('#modal-root', { state: 'hidden' });
 // コインの残高：表示は 1,234 のようにカンマ区切りなので、数として読むときは必ずこれを通す
-const parseCoinAmount = coinStr => Number(coinStr.replace(/,/g, ''));
+const parseCoinAmount = selfContained(coinStr => Number(coinStr.replace(/,/g, '')));
 const readCoins = async () => parseCoinAmount(await page.textContent('#coins'));
-// 待つ：コインの残高が n より増える（parseCoinAmount を、そのままページの中でも使う）
-const waitForCoinsAbove = n => page.waitForFunction(`(${parseCoinAmount})(document.querySelector('#coins').textContent) > ${n}`);
+// 待つ：コインの残高が n より増える（ページの中でも parseCoinAmount で読む）
+const coinsAbove = selfContained((parse, n) => parse(document.querySelector('#coins').textContent) > n);
+const waitForCoinsAbove = n => waitForPage(page, coinsAbove, parseCoinAmount, n);
+// 絵の src が、前の値から変わった
+const srcChanged = selfContained((sel, before) => document.querySelector(sel)?.getAttribute('src') !== before);
 try {
   await passSplash(page);
   check(r, '起動画面をタップで抜けると、まず絵を用意する画面が出る', await page.locator('[data-act="pen"]').count() && !(await page.locator('#pet-name').count()));
@@ -127,7 +130,7 @@ try {
   await chooser.setFiles(new URL('./fixtures/sample-paper.jpg', import.meta.url).pathname);
   await page.waitForSelector('[data-act="white"]', { timeout: 6000 });
   const src0 = await page.getAttribute('.sheet .paper img', 'src');
-  await page.click('[data-act="white"]'); await page.waitForFunction(s => document.querySelector('.sheet .paper img')?.getAttribute('src') !== s, src0); // 待つ：白いところを消した絵ができる
+  await page.click('[data-act="white"]'); await waitForPage(page, srcChanged, '.sheet .paper img', src0); // 待つ：白いところを消した絵ができる
   const src1 = await page.getAttribute('.sheet .paper img', 'src');
   check(r, '見本の描き上がりで「白いところを消す」を切り替えられる', src0 !== src1 && (await page.getAttribute('[data-act="white"]', 'aria-pressed')) === 'true');
   check(r, '見本の描き上がりにも「自分で描き直す」はない', !(await page.locator('[data-act="redraw"]').count()));
@@ -195,7 +198,7 @@ try {
 
   // 気持ち：よごれるとしょんぼり、理由のアイコンが出る（設計書 3.8）
   await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
-  await page.click('details.debug summary'); await page.click('[data-act="dbg-dirty"]'); await page.waitForFunction(() => document.querySelector('#pet-card .feel')?.textContent === 'しょんぼり'); // 待つ：1秒ごとの時計が進み、気持ちが「しょんぼり」に変わって画面に出る
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-dirty"]'); await page.locator('#pet-card .feel', { hasText: /^しょんぼり$/ }).waitFor(); // 待つ：1秒ごとの時計が進み、気持ちが「しょんぼり」に変わって画面に出る
   check(r, 'よごれると「しょんぼり」と理由が出る', (await page.textContent('#pet-card .feel')) === 'しょんぼり' && (await page.textContent('#pet-card .needs')).includes('よごれている'));
   check(r, '3Dの相棒も「しょんぼり」になる', (await page.getAttribute('#world', 'data-feeling')) === 'down');
   await page.screenshot({ path: OUT + 'smoke-feeling.png' });
@@ -215,7 +218,7 @@ try {
 
   // 開発用：お別れの直前にする（知らせの残り秒数が数秒になる）
   await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
-  await page.click('details.debug summary'); await page.click('[data-act="dbg-gone"]'); await page.waitForFunction(() => /あと\d+秒/.test(document.querySelector('#alert')?.textContent || '')); // 待つ：お別れの直前の状態になり、知らせに残り秒数が出る
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-gone"]'); await page.locator('#alert', { hasText: /あと\d+秒/ }).waitFor(); // 待つ：お別れの直前の状態になり、知らせに残り秒数が出る
   const left = +((await page.textContent('#alert')).match(/あと(\d+)秒/) || [])[1];
   check(r, '「お別れの直前にする」で、残りが数秒になる', left > 0 && left <= 5, `あと${left}秒`);
 
