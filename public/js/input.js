@@ -1,5 +1,6 @@
 // スマホのブラウザ向けの共通の入力の仕組み（4.5）。
 // 長押しメニュー・文字選択・ダブルタップ拡大・ピンチ拡大・引っぱって更新を抑える。
+import { $$ } from './ui.js';
 
 export function installInputGuards(root = document) {
   const allowText = t => t?.closest?.('input, textarea, [data-allow-select]');
@@ -11,7 +12,7 @@ export function installInputGuards(root = document) {
     root.addEventListener(type, e => e.preventDefault(), { passive: false });
   }
   // ダブルタップでの拡大は CSS の touch-action: manipulation で防ぐ（style.css）
-  document.querySelectorAll('img').forEach(i => (i.draggable = false));
+  $$('img').forEach(i => (i.draggable = false));
 }
 
 // ドラッグを扱う要素用。pointercancel は必ず「指を離した」と同じ扱いにする

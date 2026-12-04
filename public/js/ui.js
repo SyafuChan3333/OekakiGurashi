@@ -1,5 +1,8 @@
 // 小さなUI部品：アイコン、ポップアップ、お知らせ、吹き出し
+// 要素を探すときの使い分け（CLAUDE.md「決まりごと」）
+//   画面全体から1つ：$('#id')　画面全体からまとめて：$$('.cls')（配列で返す）　決まった要素の中から：el.querySelector / el.querySelectorAll
 export const $ = s => document.querySelector(s);
+export const $$ = s => [...document.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const P = {
