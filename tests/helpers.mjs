@@ -57,3 +57,26 @@ export function finish(results, errors) {
   console.log(ng ? `\n${ng} 件 NG` : '\nすべて ok');
   process.exitCode = ng ? 1 : 0;
 }
+
+// ---- ページの中で動かす関数 ----
+// ページを待つときは、まず Playwright のセレクタで書く（要素が出る・消える、文字が変わるは locator の hasText など）。
+// セレクタで書けないもの（数を比べる、など）だけ、関数をページに渡す。
+//
+// selfContained(fn)：ページにも渡せる「自己完結の関数」の印。自分の引数と、Node にもページにもあるグローバル（Number・Math など）だけを使う。
+// 関数は文字列にしてページへ送る（ECMAScript 2019 から、toString() は書いたとおりのソースを返す）。外の変数は付いていかない。
+// 包んだ時点で文字列から作り直し、テスト側でも作り直した版を使う。外の変数に頼っていれば、テスト側でも同じように壊れて気づける。
+// アロー関数か function 式で書く（メソッドの省略記法や組み込みの関数は渡せない）。
+export function selfContained(fn) {
+  const src = fn.toString();
+  if (src.includes('[native code]')) throw Error('組み込みの関数や bind した関数は、ページに渡せません');
+  const copy = (0, eval)(`(${src})`); // 外の変数が見えない場所で作り直す
+  return Object.assign(copy, { src });
+}
+
+// waitForPage(page, fn, ...args)：ページの中で fn(...args) が真になるまで待つ。fn と、args のうち selfContained の関数は、そのまま渡せる
+export function waitForPage(page, fn, ...args) {
+  if (!fn.src) throw Error('waitForPage に渡す関数は selfContained で包む');
+  const arg = a => (typeof a === 'function' ? (a.src ? `(${a.src})` : (() => { throw Error('関数の引数は selfContained で包む'); })()) : JSON.stringify(a));
+  return page.waitForFunction(`(${fn.src})(${args.map(arg).join(', ')})`);
+}
+
