@@ -285,8 +285,9 @@ function farewell(s) {
   s.care.status = 'gone';
   s.memories.push({ kind: 'farewell', name: s.pet.name, image: s.pet.image, self: s.pet.self, day: s.day, drawnAt: s.pet.drawnAt ?? null });
 }
+// 新しい相棒を迎え直す。おうちと、その中の飾り（設計書 3.12）、お店、思い出などはそのまま残す
 export function startOver(s) {
-  const keep = { shop: s.shop, bag: s.bag, coins: s.coins, house: s.house, owned: s.owned, cafe: s.cafe, memories: s.memories, served: s.served, sound: s.sound, bgmVolume: s.bgmVolume, seVolume: s.seVolume, day: s.day };
+  const keep = { shop: s.shop, bag: s.bag, coins: s.coins, house: s.house, owned: s.owned, decor: s.decor, placed: s.placed, cafe: s.cafe, memories: s.memories, served: s.served, sound: s.sound, bgmVolume: s.bgmVolume, seVolume: s.seVolume, day: s.day };
   Object.assign(s, newState(), keep);
 }
 
