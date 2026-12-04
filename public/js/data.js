@@ -25,11 +25,35 @@ export const GUESTS = [
 ];
 
 // おうち（4軒）
+// 置き場所の大きさ（設計書 3.12）。h：枠の高さ（相棒は 1.3）。絵は形に関係なく、縦横比を保って枠に収める
+// label：その大きさの飾りの呼び名（スケッチブックなど）
+export const SLOT_SIZES = {
+  small: { name: '小', label: '小さな飾り', h: 0.45 },  // 机や棚の上
+  medium: { name: '中', label: '飾り', h: 1.0 },        // 床
+  large: { name: '大', label: '大きな飾り', h: 1.8 },   // 床。相棒より大きい物
+  wall: { name: '壁', label: 'ポスター', h: 0.9 },      // 壁に貼る
+};
+// 枠の幅は、高さのこの倍まで（横長の絵が大きくなりすぎないように）
+export const SLOT_WIDE = 1.35;
+// おうちと、その置き場所（設計書 3.12）。置き場所の id はおうちをまたいで同じ名前を使う（引っ越しても、同じ id の場所には同じ物が置かれる）
+// slots の pos：床の置き場所は、枠の下の辺の真ん中 [x, y, z]（y は床や台の高さ）。壁の置き場所は、枠の真ん中
+// 立体の家具は scene.js（おうちの id ごと）。和室から作っていて、ほかのおうちはいまは壁の1つだけ
+const backWall = size => -size / 2 + 0.075;
 export const HOUSES = [
-  { id: 'washitsu', name: '和室', price: 0, size: 6, wall: '#e8dcc4', floor: '#c9c08f', accent: '#b9a77c' },
-  { id: 'atelier', name: 'アトリエ', price: 1200, size: 7.5, wall: '#e9eee6', floor: '#d8c4a2', accent: '#9fb6a5' },
-  { id: 'loft', name: '屋根裏のロフト', price: 2400, size: 8.5, wall: '#d9d5e6', floor: '#c8a882', accent: '#8f8fb5' },
-  { id: 'garden', name: 'ひろい家', price: 3600, size: 9.5, wall: '#eef0e2', floor: '#d6c09b', accent: '#9dbb93' },
+  { id: 'washitsu', name: '和室', price: 0, size: 6, wall: '#e8dcc4', floor: '#c9c08f', accent: '#b9a77c', slots: [
+    { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(6)] },
+    { id: 'small1', size: 'small', name: 'ちゃぶ台の上', pos: [-0.95, 0.36, 1.25] },
+    { id: 'medium1', size: 'medium', name: 'たたみの隅', pos: [1.3, 0, -1.7] },
+  ] },
+  { id: 'atelier', name: 'アトリエ', price: 1200, size: 7.5, wall: '#e9eee6', floor: '#d8c4a2', accent: '#9fb6a5', slots: [
+    { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(7.5)] },
+  ] },
+  { id: 'loft', name: '屋根裏のロフト', price: 2400, size: 8.5, wall: '#d9d5e6', floor: '#c8a882', accent: '#8f8fb5', slots: [
+    { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(8.5)] },
+  ] },
+  { id: 'garden', name: 'ひろい家', price: 3600, size: 9.5, wall: '#eef0e2', floor: '#d6c09b', accent: '#9dbb93', slots: [
+    { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(9.5)] },
+  ] },
 ];
 
 // カフェの増築（3段階）
@@ -108,7 +132,13 @@ export const PEN = {
     { id: 'wand', name: '猫じゃらし', src: pen('toy-wand.svg'), toy: 'wand', shop: 80 },
     { id: 'plush', name: 'おさかなのぬいぐるみ', src: pen('toy-plush.svg'), toy: 'plush', shop: 120 },
   ],
-  // おへやのポスター
+  // 置き場所に飾る物（設計書 3.12）。size：SLOT_SIZES。壁の置き場所は poster を使う
+  decor: [
+    { id: 'vase', name: '一輪ざし', size: 'small', src: pen('decor-vase.svg') },
+    { id: 'cactus', name: 'サボテン', size: 'small', src: pen('decor-cactus.svg') },
+    { id: 'plant', name: '鉢植え', size: 'medium', src: pen('decor-plant.svg') },
+  ],
+  // おへやのポスター（壁の置き場所）
   poster: [
     { id: 'sun', name: 'おひさま', src: pen('poster-sun.svg') },
     { id: 'star', name: 'ほし', src: pen('poster-star.svg') },

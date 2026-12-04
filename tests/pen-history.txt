@@ -57,3 +57,6 @@ vt-rotan-normalTalk.png
 vt-rotan-sad.png
 vt-rotan-smile.png
 vt-rotan-smileTalk.png
+decor-cactus.svg
+decor-plant.svg
+decor-vase.svg

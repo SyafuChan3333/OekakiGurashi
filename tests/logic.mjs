@@ -49,19 +49,25 @@ check('魔法のペンの絵は保存・共有できない', book.filter(x => !x
 
 // ポスター：描いたものはためておき、どれを飾るか選ぶ。カフェのメニューと同じく12枚まで（設計書 3.9）
 const ps = S.newState();
-const p1 = S.addPoster(ps, { image: 'data:image/png;base64,a', self: true });
-const p2 = S.addPoster(ps, { image: 'assets/pen/poster-sun.svg', self: false, pen: 'assets/pen/poster-sun.svg' });
-check('描いたポスターはためておかれ、最後に描いたものを飾る', ps.posters.length === 2 && S.currentPoster(ps).id === p2.id);
-S.addPoster(ps, { image: 'assets/pen/poster-sun.svg', self: false, pen: 'assets/pen/poster-sun.svg' });
-check('魔法のペンの同じ絵は1枚にまとめる', ps.posters.length === 2);
-S.hangPoster(ps, p1.id); check('前のポスターに飾り替えられる', S.currentPoster(ps).id === p1.id);
-S.hangPoster(ps, null); check('はずせる', S.currentPoster(ps) === null && ps.posters.length === 2);
-for (let i = 0; ps.posters.length < S.POSTER_MAX; i++) S.addPoster(ps, { image: 'data:x' + i, self: true });
-let threw = false; try { S.addPoster(ps, { image: 'data:over', self: true }); } catch { threw = true; }
-check(`ポスターは${S.POSTER_MAX}枚まで`, S.posterFull(ps) && threw);
-const old = S.upgrade({ ...S.newState(), posters: undefined, poster: { image: 'data:old', self: true, drawnDay: 2 } });
-check('以前のセーブのポスターは、一覧の1枚目に移して飾ったまま', old.posters.length === 1 && S.currentPoster(old)?.image === 'data:old');
-check('スケッチブックに、ためたポスターが全部並ぶ', S.sketchbook(ps).filter(x => x.kind === 'poster').length === S.POSTER_MAX);
+const wall = S.slotById(ps, 'wall1'), small = S.slotById(ps, 'small1');
+const p1 = S.addDecor(ps, wall, { image: 'data:image/png;base64,a', self: true });
+const p2 = S.addDecor(ps, wall, { image: 'assets/pen/poster-sun.svg', self: false, pen: 'assets/pen/poster-sun.svg' });
+check('描いた飾りは大きさごとにためておかれ、最後に描いたものを置く', ps.decor.wall.length === 2 && S.placedItem(ps, wall).id === p2.id);
+S.addDecor(ps, wall, { image: 'assets/pen/poster-sun.svg', self: false, pen: 'assets/pen/poster-sun.svg' });
+check('魔法のペンの同じ絵は1つにまとめる', ps.decor.wall.length === 2);
+S.place(ps, wall, p1.id); check('前の飾りに置き替えられる', S.placedItem(ps, wall).id === p1.id);
+S.place(ps, wall, null); check('はずせる', S.placedItem(ps, wall) === null && ps.decor.wall.length === 2);
+let threw = false; try { S.place(ps, small, p1.id); } catch { threw = true; }
+check('大きさの違う置き場所には置けない', threw);
+check('和室の置き場所は3つ（壁・小・中）', S.houseSlots(ps).map(x => x.size).sort().join() === 'medium,small,wall');
+for (let i = 0; ps.decor.wall.length < S.DECOR_MAX; i++) S.addDecor(ps, wall, { image: 'data:x' + i, self: true });
+threw = false; try { S.addDecor(ps, wall, { image: 'data:over', self: true }); } catch { threw = true; }
+check(`飾りは大きさごとに${S.DECOR_MAX}まで`, S.decorFull(ps, 'wall') && threw && !S.decorFull(ps, 'small'));
+const old = S.upgrade({ ...S.newState(), decor: undefined, placed: undefined, posters: undefined, poster: { image: 'data:old', self: true, drawnDay: 2 } });
+check('いちばん古いセーブのポスターは、壁の飾りに移して壁の1つ目に置いたまま', old.decor.wall.length === 1 && S.placedItem(old, S.slotById(old, 'wall1'))?.image === 'data:old' && !('posters' in old));
+const mid = S.upgrade({ ...S.newState(), decor: undefined, placed: undefined, posters: [{ id: 'p-a', image: 'data:a' }, { id: 'p-b', image: 'data:b' }], poster: 'p-b' });
+check('ポスターの一覧を持つセーブは、全部を壁の飾りに移し、飾っていた1枚を壁の1つ目に置く', mid.decor.wall.length === 2 && S.placedItem(mid, S.slotById(mid, 'wall1'))?.id === 'p-b');
+check('スケッチブックに、ためた飾りが全部並ぶ', S.sketchbook(ps).filter(x => x.kind === 'decor').length === S.DECOR_MAX);
 
 // カフェ：出来ばえ「よい」でチップ
 const c = S.newState(); S.createPet(c, { name: 'c', personality: 'playful', image: 'x', self: false });

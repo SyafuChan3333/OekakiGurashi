@@ -129,8 +129,8 @@ try {
 
   // 見本を見せる：ポスターを、紙に描いた絵の写真から描いてもらう（設計書 2.5）
   await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
-  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); // 待つ：お部屋（模様替え）のポップアップが開く
-  await page.click('[data-act="poster"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ポスターの一覧が開く
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="wall1"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  await page.click('[data-act="slot"][data-id="wall1"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ポスターの一覧が開く
   await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
   await page.click('[data-act="pen"]'); await waitForModalSelector('[data-act="sample"]'); // 待つ：魔法のペンの絵の一覧が開く
   check(r, '魔法のペンの一覧の先頭に「見本を見せる」がある', (await page.locator('.pen-grid > :first-child').getAttribute('data-act')) === 'sample');
@@ -149,8 +149,8 @@ try {
 
   // スケッチブック：自分で描いたポスターは保存できる。魔法のペンの相棒は保存できない（設計書 2.6・2.7）
   await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
-  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); // 待つ：お部屋（模様替え）のポップアップが開く
-  await page.click('[data-act="poster"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ポスターの一覧が開く
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="wall1"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  await page.click('[data-act="slot"][data-id="wall1"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ポスターの一覧が開く
   await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="self"]'); // 待つ：描き方を選ぶポップアップが開く
   await page.click('[data-act="self"]'); await page.waitForSelector('#editor:not([hidden]) .ed-canvas');
   { const b = await page.locator('.ed-canvas').boundingBox();
@@ -177,18 +177,32 @@ try {
   await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
 
   // ポスター：描いたものはためておき、どれを飾るか選ぶ（設計書 3.9）。いまは見本のポスターと自分で描いたポスターの2枚
-  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); // 待つ：お部屋（模様替え）のポップアップが開く
-  await page.click('[data-act="poster"]'); await waitForModalSelector('.pen-grid [data-act="hang"]'); // 待つ：ポスターの一覧が開く
-  check(r, '描いたポスターが2枚とも残っている', await page.locator('.pen-grid [data-act="hang"]').count() === 2);
-  check(r, '最後に描いたポスターを飾っている（先頭・自分で描いた印つき）', await page.locator('.pen-grid [data-act="hang"]:first-child.on .self-mark').count());
-  await page.click('.pen-grid [data-act="hang"]:nth-child(2)'); await waitForModalClosed(); // 待つ：飾り替えが反映され、ポップアップが閉じる
-  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); await page.click('[data-act="poster"]'); await waitForModalSelector('.pen-grid'); // 待つ：お部屋のポップアップ → ポスターの一覧が開く
-  check(r, '前のポスターに飾り替えられる', await page.locator('.pen-grid [data-act="hang"]:nth-child(2).on').count());
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="wall1"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  await page.click('[data-act="slot"][data-id="wall1"]'); await waitForModalSelector('.pen-grid [data-act="put"]'); // 待つ：ポスターの一覧が開く
+  check(r, '描いたポスターが2枚とも残っている', await page.locator('.pen-grid [data-act="put"]').count() === 2);
+  check(r, '最後に描いたポスターを飾っている（先頭・自分で描いた印つき）', await page.locator('.pen-grid [data-act="put"]:first-child.on .self-mark').count());
+  await page.click('.pen-grid [data-act="put"]:nth-child(2)'); await waitForModalClosed(); // 待つ：飾り替えが反映され、ポップアップが閉じる
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="wall1"]'); await page.click('[data-act="slot"][data-id="wall1"]'); await waitForModalSelector('.pen-grid'); // 待つ：お部屋のポップアップ → ポスターの一覧が開く
+  check(r, '前のポスターに飾り替えられる', await page.locator('.pen-grid [data-act="put"]:nth-child(2).on').count());
   await page.click('[data-act="off"]'); await waitForModalClosed(); // 待つ：はずすのが反映され、ポップアップが閉じる
-  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); await page.click('[data-act="poster"]'); await waitForModalSelector('.pen-grid'); // 待つ：お部屋のポップアップ → ポスターの一覧が開く
-  check(r, 'はずすと何も飾らず、2枚とも残る', !(await page.locator('.pen-grid .on').count()) && await page.locator('.pen-grid [data-act="hang"]').count() === 2);
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="wall1"]'); await page.click('[data-act="slot"][data-id="wall1"]'); await waitForModalSelector('.pen-grid'); // 待つ：お部屋のポップアップ → ポスターの一覧が開く
+  check(r, 'はずすと何も飾らず、2枚とも残る', !(await page.locator('.pen-grid .on').count()) && await page.locator('.pen-grid [data-act="put"]').count() === 2);
   await page.screenshot({ path: OUT + 'smoke-posters.png' });
   await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
+
+  // 置き場所（設計書 3.12）：和室のちゃぶ台の上（小）に、魔法のペンの飾りを置く。小の一覧には小の絵だけが出る
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="small1"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  check(r, '和室の模様替えに、置き場所が3つ出る', await page.locator('[data-act="slot"]').count() === 3);
+  await page.click('[data-act="slot"][data-id="small1"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ちゃぶ台の上の一覧が開く
+  await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
+  await page.click('[data-act="pen"]'); await waitForModalSelector('[data-act="pick"]'); // 待つ：魔法のペンの絵の一覧が開く
+  check(r, '小の置き場所の魔法のペンには、小さな飾りだけが並ぶ', await page.locator('[data-act="pick"]').count() === 2);
+  await page.locator('[data-act="pick"]').first().click();
+  await page.waitForSelector('[data-act="ok"]'); await page.click('[data-act="ok"]'); await waitForModalClosed(); // 待つ：描き上がり → 飾りを置いてポップアップが閉じる
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="small1"] img'); // 待つ：お部屋のポップアップが開き、ちゃぶ台の上に置いた絵の見本が出る
+  check(r, 'ちゃぶ台の上に置いた飾りが、模様替えの置き場所に出る', await page.locator('[data-act="slot"][data-id="small1"] img').count() === 1);
+  await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
+  await page.screenshot({ path: OUT + 'smoke-decor.png' });
 
   // 魔法のペンの子：はじめの3日間は描き直せる。描き上がりに「自分で描き直す」はない。4日目からは手直しも出ない（設計書 2.7）
   await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
