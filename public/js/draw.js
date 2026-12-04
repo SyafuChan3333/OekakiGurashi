@@ -56,7 +56,7 @@ export function drawFlow({ title, gallery = [], base = null, note = '', closable
       modal(`
         <h2>${esc(g.name)}</h2>
         <div class="paper"><div class="shaka">${icon('magic', 80)}</div><span class="paper-note">シャカシャカ…</span></div>`, { closable: false });
-      play('tap');
+      play('pencil'); // 鉛筆で描く音（描き上がりまでの 1.3 秒）
       setTimeout(() => {
         play('done');
         modal(`

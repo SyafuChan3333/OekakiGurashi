@@ -65,11 +65,14 @@ for (const [name, file, fn, args] of GAMES) {
     const log = []; const o = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (t = 0, off = 0, len) { log.push({ dur: this.buffer?.duration, loop: this.loop, t, off, len }); return o.call(this, t, off, len); };
     const stop = A.loopSe('dryer'); await new Promise(r => setTimeout(r, 400)); stop(); await new Promise(r => setTimeout(r, 100)); // 待つではなく、鳴らしている時間（イントロの途中で止める）と、止めたあとアウトロの予約が入るまで（暫定：秒数）
+    A.play('pencil'); await new Promise(r => setTimeout(r, 300)); // 待つではなく、音の読み込みと鳴らす予約が入るまで（暫定：秒数）
     const b = A.loopSe('bubble'); await new Promise(r => setTimeout(r, 1100)); b(); // 待つではなく、鳴らしている時間（0.5秒ごとの泡が2回以上鳴るまで）
     AudioBufferSourceNode.prototype.start = o;
     const dry = log.filter(x => x.dur > 7 && x.dur < 8), bub = log.filter(x => x.dur > 1 && x.dur < 1.3);
-    return { loopThenOutro: dry.length === 2 && dry[0].loop && !dry[1].loop && Math.abs(dry[1].off - 4.8) < 0.01 && dry[1].t - dry[0].t >= 1.19, bubble: bub.length >= 2 && bub.every(x => Math.abs(x.len - 0.15) < 0.01) && Math.abs(bub[1].t - bub[0].t - 0.5) < 0.01 };
+    const pen = log.filter(x => x.dur > 2.8 && x.dur < 3.1);
+    return { pencil: pen.length === 1 && Math.abs(pen[0].len - 1.25) < 0.01, loopThenOutro: dry.length === 2 && dry[0].loop && !dry[1].loop && Math.abs(dry[1].off - 4.8) < 0.01 && dry[1].t - dry[0].t >= 1.19, bubble: bub.length >= 2 && bub.every(x => Math.abs(x.len - 0.15) < 0.01) && Math.abs(bub[1].t - bub[0].t - 0.5) < 0.01 };
   });
+  check(r, '魔法のペンの音は、頭の 1.25 秒だけ鳴らす（clip）', res.pencil);
   check(r, '鳴らし続ける音：ドライヤーはイントロのあと、止めるとアウトロ', res.loopThenOutro);
   check(r, '鳴らし続ける音：泡は短く切って0.5秒ごと', res.bubble);
 }

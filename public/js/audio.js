@@ -22,7 +22,8 @@ const SE = {
   pet: { file: 'pet.ogg' },
   shower: { file: 'shower.mp3', loop: [0, 19.28], release: 0.15 }, // 最後の無音はくり返さない（止めたら 0.15 秒で消える）
   bubble: { file: 'bubble.mp3', clip: [0, 0.15], every: 0.5, vary: 0.15 },
-  dryer: { file: 'dryer.mp3', loop: [1.2, 4.8] }, // 0〜1.2 秒がスイッチを入れる音、4.8 秒〜が止まる音
+  dryer: { file: 'dryer.mp3', loop: [1.2, 4.8] },
+  pencil: { file: 'pencil.mp3', clip: [0, 1.25] }, // 魔法のペンがシャカシャカ描いている間（1.3 秒）。描き上がりの音の前で切る // 0〜1.2 秒がスイッチを入れる音、4.8 秒〜が止まる音
 };
 
 let ctx = null, bgmBus = null, seBus = null;
@@ -191,6 +192,7 @@ const NOTES = {
   happy: [[784, 0.08], [988, 0.1]],
   done: [[523, 0.08], [659, 0.08], [784, 0.14]],
   pet: [[988, 0.06], [1175, 0.12]],
+  pencil: [[660, 0.05]],
   shower: [], bubble: [], dryer: [],
 };
 function synth(name) {
