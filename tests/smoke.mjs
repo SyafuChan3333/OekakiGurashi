@@ -3,9 +3,19 @@ import { open, passSplash, check, finish, OUT } from './helpers.mjs';
 
 const { page, errors, close } = await open({ query: '?debug' });
 const r = [];
-// wait(ミリ秒) は、秒数で待つ暫定の待ち方。各行の終わりに、本当は何を待っているかを書いている（CLAUDE.md「テスト」）
+// 待ち方（CLAUDE.md「テスト」）：各行の終わりに、本当は何を待っているかを書いている
+// waitForModalSelector(sel)：ポップアップが開いて、中に sel がある（ポップアップの中身は開くたびに入れ替わるので、その画面にしかないものを選ぶ）
+// waitForModalClosed()：ポップアップが閉じる
+// wait(ミリ秒)：秒数で待つ暫定の待ち方。場所の切り替え（3D の作り直し）とミニゲームの中だけに残している
 // 起動の完了は passSplash（helpers.mjs）が body[data-ready] で待つ
 const wait = ms => page.waitForTimeout(ms);
+const waitForModalSelector = sel => page.waitForSelector(`#modal-root:not([hidden]) ${sel}`);
+const waitForModalClosed = () => page.waitForSelector('#modal-root', { state: 'hidden' });
+// コインの残高：表示は 1,234 のようにカンマ区切りなので、数として読むときは必ずこれを通す
+const parseCoinAmount = coinStr => Number(coinStr.replace(/,/g, ''));
+const readCoins = async () => parseCoinAmount(await page.textContent('#coins'));
+// 待つ：コインの残高が n より増える（parseCoinAmount を、そのままページの中でも使う）
+const waitForCoinsAbove = n => page.waitForFunction(`(${parseCoinAmount})(document.querySelector('#coins').textContent) > ${n}`);
 try {
   await passSplash(page);
   check(r, '起動画面をタップで抜けると、まず絵を用意する画面が出る', await page.locator('[data-act="pen"]').count() && !(await page.locator('#pet-name').count()));
@@ -54,12 +64,12 @@ try {
   // カフェ：最初のお客さまは甘いもの。魔法のペンで新しく描いて、作って（飾る）、出す
   await page.click('[data-page="cafe"]'); await wait(500); // 待つ：カフェへの切り替え（3Dの場所を作り直し、お客さまが並ぶ）（暫定：秒数）
   check(r, 'カフェの奥の席に、待っているお客さまと頼みたい種類の吹き出し（小さな店は1人）', (await page.getAttribute('#world', 'data-waiting')) === '1');
-  await page.click('[data-a="menu"]'); await wait(200); // 待つ：メニューのポップアップが開く（暫定：秒数）
-  await page.click('[data-act="new"]'); await wait(200); // 待つ：描き方を選ぶポップアップが開く（暫定：秒数）
-  await page.click('[data-act="pen"]'); await wait(200); // 待つ：魔法のペンの絵の一覧が開く（暫定：秒数）
+  await page.click('[data-a="menu"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：メニューのポップアップが開く
+  await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
+  await page.click('[data-act="pen"]'); await waitForModalSelector('[data-act="pick"]'); // 待つ：魔法のペンの絵の一覧が開く
   await page.locator('[data-act="pick"]').first().click();
-  await page.waitForSelector('[data-act="ok"]'); await page.click('[data-act="ok"]'); await wait(200); // 待つ：料理の名前と種類の画面が開く（暫定：秒数）
-  await page.click('[data-act="ok"]'); await wait(300); // 待つ：料理がメニューに入り、ポップアップが閉じる（暫定：秒数）
+  await page.waitForSelector('[data-act="ok"]'); await page.click('[data-act="ok"]'); await waitForModalSelector('#dish-name'); // 待つ：描き上がり → 料理の名前と種類の画面が開く
+  await page.click('[data-act="ok"]'); await waitForModalClosed(); // 待つ：料理がメニューに入り、ポップアップが閉じる
   await page.click('[data-a="cook"]');
   await page.waitForSelector('#editor:not([hidden]) .mg-canvas');
   const title = await page.textContent('.ed-title');
@@ -67,152 +77,152 @@ try {
   const b = await page.locator('.mg-canvas').boundingBox();
   for (const [x, y] of [[200, 150], [260, 120], [320, 160], [220, 240], [290, 250], [256, 190]]) { await page.mouse.click(b.x + x / 512 * b.width, b.y + y / 512 * b.height); await wait(120); } // 待つ：タップが反映され、飾りが置かれる（暫定：秒数）
   await page.waitForSelector('.mg-ok', { timeout: 5000 });
-  await page.click('.mg-ok'); await wait(300); // 待つ：ミニゲームが閉じ、できた料理が相棒の手に渡る（暫定：秒数）
-  const before = Number(await page.textContent('#coins'));
-  await page.click('[data-a="serve"]'); await wait(1200); // 待つ：出したあとの処理（コインが増える・「つぎのお客さま」のボタンが出る）（暫定：秒数）
-  const after = Number(await page.textContent('#coins'));
+  await page.click('.mg-ok'); await page.waitForSelector('#editor', { state: 'hidden' }); // 待つ：ミニゲームが閉じ、できた料理が相棒の手に渡る
+  const before = await readCoins();
+  await page.click('[data-a="serve"]'); await waitForCoinsAbove(before); // 待つ：出したあとの処理（コインが増える）
+  const after = await readCoins();
   check(r, '出すとコインが増える', after > before, `${before} → ${after}`);
   check(r, '出したあとは「つぎのお客さま」が出る', await page.locator('#next-guest:not([hidden])').count());
-  await page.click('#next-guest', { force: true }); await wait(100); // 待つ：「つぎのお客さま」を押した直後（次のお客さまは歩き始めていて、まだ席に着いていない）（暫定：秒数）
+  await page.click('#next-guest', { force: true }); // 押すとすぐ、前のお客さまの吹き出しが消える（次のお客さまは歩き始めていて、まだ席に着いていない）
   check(r, '次のお客さまは、歩いている間は話さない', !(await page.locator('#bubble-guest:not([hidden])').count()));
-  await wait(1500); // 待つ：次のお客さまが席に着いて話し始める（scene.js の GUEST_MOVE で約0.75秒）（暫定：秒数）
+  await page.waitForSelector('#bubble-guest:not([hidden])', { timeout: 5000 }); // 待つ：次のお客さまが席に着いて話し始める（scene.js の GUEST_MOVE で約0.75秒）
   check(r, '次のお客さまは、席に着いたら話し始める', await page.locator('#bubble-guest:not([hidden])').count());
 
   // コンビニ
   await page.click('[data-page="shop"]'); await wait(400); // 待つ：コンビニへの切り替え（暫定：秒数）
-  await page.click('[data-a="buy"]'); await wait(200); // 待つ：買うポップアップが開く（暫定：秒数）
+  await page.click('[data-a="buy"]'); await waitForModalSelector('[data-act="buy"]'); // 待つ：買うポップアップが開く
   check(r, 'コンビニで商品が並ぶ', await page.locator('[data-act="buy"]').count() > 0);
   await page.click('.sheet-close');
 
   // 設定：セーブの書き出しと読み込み
-  await page.click('#settings'); await wait(200); // 待つ：設定のポップアップが開く（暫定：秒数）
-  await page.click('[data-act="export"]'); await wait(200); // 待つ：書き出しのポップアップが開き、セーブの文字が入る（暫定：秒数）
+  await page.click('#settings'); await waitForModalSelector('[data-act="export"]'); // 待つ：設定のポップアップが開く
+  await page.click('[data-act="export"]'); await waitForModalSelector('#save-text'); // 待つ：書き出しのポップアップが開き、セーブの文字が入る
   const save = await page.inputValue('#save-text');
   check(r, 'セーブを文字で書き出せる', save.length > 100, `${save.length} 文字`);
   await page.click('.sheet-close');
 
   // 設定 → 法的表示：コラボの相棒と、ライブラリ・フォントなどが並び、もどれる
-  await page.click('#settings'); await wait(200); // 待つ：設定のポップアップが開く（暫定：秒数）
+  await page.click('#settings'); await waitForModalSelector('[data-act="legal"]'); // 待つ：設定のポップアップが開く
   await page.screenshot({ path: OUT + 'smoke-settings.png' });
   check(r, '設定に BGM と効果音の音量がある', (await page.locator('#vol-bgm').count()) && (await page.locator('#vol-se').count()));
-  await page.fill('#vol-bgm', '0.2'); await wait(100); // 待つ：音量の変更が反映される（暫定：秒数）
-  await page.click('[data-act="legal"]'); await wait(200); // 待つ：法的表示が開く（暫定：秒数）
+  await page.fill('#vol-bgm', '0.2'); // 音量は入力したその場で反映される（待つものはない）
+  await page.click('[data-act="legal"]'); await waitForModalSelector('.legal'); // 待つ：法的表示が開く
   const legal = await page.textContent('.legal');
   check(r, '法的表示にコラボの相棒・three.js・フォントが出る', ['龍惺ろたん', 'three.js', 'Yusei Magic', 'あなたのもの'].every(t => legal.includes(t)));
   await page.screenshot({ path: OUT + 'smoke-legal.png' });
   await page.evaluate(() => { const s = document.querySelector('.sheet'); s.scrollTop = s.scrollHeight; });
   await page.screenshot({ path: OUT + 'smoke-legal-end.png' });
-  await page.click('[data-act="back"]'); await wait(200); // 待つ：設定に戻る（暫定：秒数）
+  await page.click('[data-act="back"]'); await waitForModalSelector('[data-act="legal"]'); // 待つ：設定に戻る
   check(r, '法的表示から設定にもどれる', !!(await page.locator('[data-act="legal"]').count()));
   await page.click('.sheet-close');
 
   // 見本を見せる：ポスターを、紙に描いた絵の写真から描いてもらう（設計書 2.5）
   await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
-  await page.click('[data-a="remodel"]'); await wait(200); // 待つ：お部屋（模様替え）のポップアップが開く（暫定：秒数）
-  await page.click('[data-act="poster"]'); await wait(200); // 待つ：ポスターの一覧が開く（暫定：秒数）
-  await page.click('[data-act="new"]'); await wait(200); // 待つ：描き方を選ぶポップアップが開く（暫定：秒数）
-  await page.click('[data-act="pen"]'); await wait(200); // 待つ：魔法のペンの絵の一覧が開く（暫定：秒数）
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  await page.click('[data-act="poster"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ポスターの一覧が開く
+  await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
+  await page.click('[data-act="pen"]'); await waitForModalSelector('[data-act="sample"]'); // 待つ：魔法のペンの絵の一覧が開く
   check(r, '魔法のペンの一覧の先頭に「見本を見せる」がある', (await page.locator('.pen-grid > :first-child').getAttribute('data-act')) === 'sample');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act="sample"]')]);
   await chooser.setFiles(new URL('./fixtures/sample-paper.jpg', import.meta.url).pathname);
   await page.waitForSelector('[data-act="white"]', { timeout: 6000 });
   const src0 = await page.getAttribute('.sheet .paper img', 'src');
-  await page.click('[data-act="white"]'); await wait(200); // 待つ：白いところを消した絵ができる（暫定：秒数）
+  await page.click('[data-act="white"]'); await page.waitForFunction(s => document.querySelector('.sheet .paper img')?.getAttribute('src') !== s, src0); // 待つ：白いところを消した絵ができる
   const src1 = await page.getAttribute('.sheet .paper img', 'src');
   check(r, '見本の描き上がりで「白いところを消す」を切り替えられる', src0 !== src1 && (await page.getAttribute('[data-act="white"]', 'aria-pressed')) === 'true');
   check(r, '見本の描き上がりにも「自分で描き直す」はない', !(await page.locator('[data-act="redraw"]').count()));
   await page.screenshot({ path: OUT + 'smoke-sample.png' });
-  await page.click('[data-act="ok"]'); await wait(400); // 待つ：ポスターを飾ってポップアップが閉じ、相棒が話す（暫定：秒数）
+  await page.click('[data-act="ok"]'); await waitForModalClosed(); // 待つ：ポスターを飾ってポップアップが閉じる
   // 自分で描いたポスターなら相棒が「きみの絵だ！」と言う。見本はペンの絵なので言わない
   check(r, '見本から描いた絵は、魔法のペンの絵として扱う', !(await page.textContent('#bubble-pet')).includes('きみの絵'));
 
   // スケッチブック：自分で描いたポスターは保存できる。魔法のペンの相棒は保存できない（設計書 2.6・2.7）
   await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
-  await page.click('[data-a="remodel"]'); await wait(200); // 待つ：お部屋（模様替え）のポップアップが開く（暫定：秒数）
-  await page.click('[data-act="poster"]'); await wait(200); // 待つ：ポスターの一覧が開く（暫定：秒数）
-  await page.click('[data-act="new"]'); await wait(200); // 待つ：描き方を選ぶポップアップが開く（暫定：秒数）
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  await page.click('[data-act="poster"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ポスターの一覧が開く
+  await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="self"]'); // 待つ：描き方を選ぶポップアップが開く
   await page.click('[data-act="self"]'); await page.waitForSelector('#editor:not([hidden]) .ed-canvas');
   { const b = await page.locator('.ed-canvas').boundingBox();
     await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.3); await page.mouse.down();
     for (let k = 1; k <= 10; k++) await page.mouse.move(b.x + b.width * (0.3 + k * 0.04), b.y + b.height * (0.3 + k * 0.03));
     await page.mouse.up(); }
-  await page.click('[data-ed="ok"]'); await wait(500); // 待つ：描いた絵の取り込み（お絵かきが閉じて、ポスターを飾る）（暫定：秒数）
-  await page.click('#sketchbook-btn'); await wait(300); // 待つ：スケッチブックが開く（暫定：秒数）
+  await page.click('[data-ed="ok"]'); await page.waitForSelector('#editor', { state: 'hidden' }); // 待つ：描いた絵の取り込み（お絵かきが閉じて、ポスターを飾る）
+  await page.click('#sketchbook-btn'); await waitForModalSelector('.sketch-grid .pen-item'); // 待つ：スケッチブックが開く
   const items = await page.locator('.sketch-grid .pen-item').count();
   check(r, 'スケッチブックに、これまでの絵が並ぶ', items >= 2, `${items} 枚`);
   // 描いた時刻の古い順（設計書 2.6）：最初に迎えた相棒が先頭、最後に自分で描いたポスターが最後
   check(r, 'スケッチブックは古い順（先頭はいまの相棒、魔法のペンの子なので印はない）', (await page.textContent('.sketch-grid .pen-item:first-child')).includes('いまの相棒') && !(await page.locator('.sketch-grid .pen-item:first-child .self-mark').count()));
   check(r, 'スケッチブックの最後は、最後に描いたポスター（自分で描いた印つき）', (await page.textContent('.sketch-grid .pen-item:last-child')).includes('かざっている') && await page.locator('.sketch-grid .pen-item:last-child .self-mark').count());
-  await page.click('.sketch-grid .pen-item:first-child'); await wait(200); // 待つ：絵の詳しい画面が開く（暫定：秒数）
+  await page.click('.sketch-grid .pen-item:first-child'); await waitForModalSelector('[data-act="back"]'); // 待つ：絵の詳しい画面が開く
   check(r, '魔法のペンの絵は保存・共有できない', !(await page.locator('[data-act="save"], [data-act="share"]').count()) && (await page.textContent('.sheet')).includes('保存・共有できません'));
-  await page.click('[data-act="back"]'); await wait(200); // 待つ：スケッチブックの一覧に戻る（暫定：秒数）
+  await page.click('[data-act="back"]'); await waitForModalSelector('.sketch-grid'); // 待つ：スケッチブックの一覧に戻る
   check(r, '自分で描いた絵には、ペンの印がつく', await page.locator('.sketch-grid .pen-item', { hasText: 'ポスター' }).locator('.self-mark').count());
-  await page.locator('.sketch-grid .pen-item', { hasText: 'ポスター' }).filter({ has: page.locator('.self-mark') }).first().click(); await wait(200); // 待つ：絵の詳しい画面が開く（暫定：秒数）
+  await page.locator('.sketch-grid .pen-item', { hasText: 'ポスター' }).filter({ has: page.locator('.self-mark') }).first().click(); await waitForModalSelector('[data-act="save"]'); // 待つ：絵の詳しい画面が開く
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('[data-act="save"]')]);
   check(r, '自分で描いた絵は、背景が透明な画像として保存できる', /\.png$/.test(download.suggestedFilename()), download.suggestedFilename());
   await page.screenshot({ path: OUT + 'smoke-sketch.png' });
-  await page.click('[data-act="back"]'); await wait(200); // 待つ：スケッチブックの一覧に戻る（暫定：秒数）
+  await page.click('[data-act="back"]'); await waitForModalSelector('.sketch-grid'); // 待つ：スケッチブックの一覧に戻る
   await page.screenshot({ path: OUT + 'smoke-sketchbook.png' });
-  await page.click('.sheet-close'); await wait(200); // 待つ：ポップアップが閉じる（暫定：秒数）
+  await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
 
   // ポスター：描いたものはためておき、どれを飾るか選ぶ（設計書 3.9）。いまは見本のポスターと自分で描いたポスターの2枚
-  await page.click('[data-a="remodel"]'); await wait(200); // 待つ：お部屋（模様替え）のポップアップが開く（暫定：秒数）
-  await page.click('[data-act="poster"]'); await wait(200); // 待つ：ポスターの一覧が開く（暫定：秒数）
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  await page.click('[data-act="poster"]'); await waitForModalSelector('.pen-grid [data-act="hang"]'); // 待つ：ポスターの一覧が開く
   check(r, '描いたポスターが2枚とも残っている', await page.locator('.pen-grid [data-act="hang"]').count() === 2);
   check(r, '最後に描いたポスターを飾っている（先頭・自分で描いた印つき）', await page.locator('.pen-grid [data-act="hang"]:first-child.on .self-mark').count());
-  await page.click('.pen-grid [data-act="hang"]:nth-child(2)'); await wait(300); // 待つ：飾り替えが反映され、ポップアップが閉じる（暫定：秒数）
-  await page.click('[data-a="remodel"]'); await wait(200); await page.click('[data-act="poster"]'); await wait(200); // 待つ：お部屋のポップアップ → ポスターの一覧が開く（暫定：秒数）
+  await page.click('.pen-grid [data-act="hang"]:nth-child(2)'); await waitForModalClosed(); // 待つ：飾り替えが反映され、ポップアップが閉じる
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); await page.click('[data-act="poster"]'); await waitForModalSelector('.pen-grid'); // 待つ：お部屋のポップアップ → ポスターの一覧が開く
   check(r, '前のポスターに飾り替えられる', await page.locator('.pen-grid [data-act="hang"]:nth-child(2).on').count());
-  await page.click('[data-act="off"]'); await wait(300); // 待つ：はずすのが反映され、ポップアップが閉じる（暫定：秒数）
-  await page.click('[data-a="remodel"]'); await wait(200); await page.click('[data-act="poster"]'); await wait(200); // 待つ：お部屋のポップアップ → ポスターの一覧が開く（暫定：秒数）
+  await page.click('[data-act="off"]'); await waitForModalClosed(); // 待つ：はずすのが反映され、ポップアップが閉じる
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="poster"]'); await page.click('[data-act="poster"]'); await waitForModalSelector('.pen-grid'); // 待つ：お部屋のポップアップ → ポスターの一覧が開く
   check(r, 'はずすと何も飾らず、2枚とも残る', !(await page.locator('.pen-grid .on').count()) && await page.locator('.pen-grid [data-act="hang"]').count() === 2);
   await page.screenshot({ path: OUT + 'smoke-posters.png' });
-  await page.click('.sheet-close'); await wait(200); // 待つ：ポップアップが閉じる（暫定：秒数）
+  await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
 
   // 魔法のペンの子：はじめの3日間は描き直せる。描き上がりに「自分で描き直す」はない。4日目からは手直しも出ない（設計書 2.7）
   await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
-  await page.click('#pet-card'); await wait(200); // 待つ：相棒のメニューが開く（暫定：秒数）
+  await page.click('#pet-card'); await waitForModalSelector('dl.confirm'); // 待つ：相棒のメニューが開く
   check(r, 'はじめの3日間は「描き直す」が出る', await page.locator('[data-act="redraw"]').count());
-  await page.click('[data-act="redraw"]'); await wait(200); // 待つ：描き方を選ぶポップアップが開く（暫定：秒数）
+  await page.click('[data-act="redraw"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
   await page.click('[data-act="pen"]'); await page.click('[data-act="pick"][data-i="5"]');
   await page.waitForSelector('[data-act="ok"]', { timeout: 5000 });
   check(r, '魔法のペンの描き上がりに「自分で描き直す」がない', !(await page.locator('[data-act="redraw"]').count()) && await page.locator('[data-act="back"]').count());
-  await page.click('[data-act="ok"]'); await wait(400); // 待つ：新しい絵が相棒に入り、ポップアップが閉じる（暫定：秒数）
-  for (let i = 0; i < 3; i++) { await page.click('#settings'); await wait(150); await page.click('details.debug summary'); await page.click('[data-act="dbg-day"]'); await wait(250); } // 待つ：設定が開く → 次の日になってポップアップが閉じる（暫定：秒数）
-  await page.click('#pet-card'); await wait(200); // 待つ：相棒のメニューが開く（暫定：秒数）
+  await page.click('[data-act="ok"]'); await waitForModalClosed(); // 待つ：新しい絵が相棒に入り、ポップアップが閉じる
+  for (let i = 0; i < 3; i++) { await page.click('#settings'); await waitForModalSelector('details.debug'); await page.click('details.debug summary'); await page.click('[data-act="dbg-day"]'); await waitForModalClosed(); } // 待つ：設定が開く → 次の日になってポップアップが閉じる
+  await page.click('#pet-card'); await waitForModalSelector('dl.confirm'); // 待つ：相棒のメニューが開く
   check(r, '4日目からは、魔法のペンの子に手直しも描き直しも出ない', !(await page.locator('[data-act="touchup"], [data-act="redraw"]').count()) && (await page.textContent('.sheet')).includes('手直しできません'));
-  await page.click('.sheet-close'); await wait(200); // 待つ：ポップアップが閉じる（暫定：秒数）
+  await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
 
   // 気持ち：よごれるとしょんぼり、理由のアイコンが出る（設計書 3.8）
-  await page.click('#settings'); await wait(200); // 待つ：設定のポップアップが開く（暫定：秒数）
-  await page.click('details.debug summary'); await page.click('[data-act="dbg-dirty"]'); await wait(1300); // 待つ：1秒ごとの時計が進み、気持ちが「しょんぼり」に変わって画面に出る（暫定：秒数）
+  await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-dirty"]'); await page.waitForFunction(() => document.querySelector('#pet-card .feel')?.textContent === 'しょんぼり'); // 待つ：1秒ごとの時計が進み、気持ちが「しょんぼり」に変わって画面に出る
   check(r, 'よごれると「しょんぼり」と理由が出る', (await page.textContent('#pet-card .feel')) === 'しょんぼり' && (await page.textContent('#pet-card .needs')).includes('よごれている'));
   check(r, '3Dの相棒も「しょんぼり」になる', (await page.getAttribute('#world', 'data-feeling')) === 'down');
   await page.screenshot({ path: OUT + 'smoke-feeling.png' });
 
   // セーブできないとき：起動時と同じ知らせ（できることの一覧）と、設定ボタンの印。戻すと印が消える（設計書 2.5）
-  await page.click('#settings'); await wait(200); // 待つ：設定のポップアップが開く（暫定：秒数）
-  await page.click('details.debug summary'); await page.click('[data-act="dbg-savefail"]'); await wait(400); // 待つ：セーブが失敗し、起動時と同じ知らせのポップアップが開く（暫定：秒数）
+  await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-savefail"]'); await waitForModalSelector('.tips'); // 待つ：セーブが失敗し、起動時と同じ知らせのポップアップが開く
   check(r, 'セーブできないと、できることを添えて知らせる', (await page.textContent('.sheet')).includes('保存できません') && (await page.locator('.sheet .tips li').count()) >= 3);
   await page.screenshot({ path: OUT + 'smoke-savefail.png' });
-  await page.click('[data-act="ok"]'); await wait(200); // 待つ：ポップアップが閉じる（暫定：秒数）
+  await page.click('[data-act="ok"]'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
   check(r, 'セーブできない間は、設定ボタンに印', await page.locator('#settings.warn').count());
-  await page.click('#settings'); await wait(200); // 待つ：設定のポップアップが開く（暫定：秒数）
+  await page.click('#settings'); await waitForModalSelector('.save-warn'); // 待つ：設定のポップアップが開く（セーブできていないので、案内つき）
   check(r, '設定に「セーブできていません」と出る', await page.locator('.save-warn').count());
-  await page.click('details.debug summary'); await page.click('[data-act="dbg-savefail"]'); await wait(400); // 待つ：セーブができるように戻り、印が消える（暫定：秒数）
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-savefail"]'); await page.waitForSelector('#settings:not(.warn)'); // 待つ：セーブができるように戻り、印が消える
   check(r, 'セーブできるようになると印が消える', !(await page.locator('#settings.warn').count()));
   await page.click('.sheet-close');
 
   // 開発用：お別れの直前にする（知らせの残り秒数が数秒になる）
-  await page.click('#settings'); await wait(200); // 待つ：設定のポップアップが開く（暫定：秒数）
-  await page.click('details.debug summary'); await page.click('[data-act="dbg-gone"]'); await wait(400); // 待つ：お別れの直前の状態になり、知らせに残り秒数が出る（暫定：秒数）
+  await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-gone"]'); await page.waitForFunction(() => /あと\d+秒/.test(document.querySelector('#alert')?.textContent || '')); // 待つ：お別れの直前の状態になり、知らせに残り秒数が出る
   const left = +((await page.textContent('#alert')).match(/あと(\d+)秒/) || [])[1];
   check(r, '「お別れの直前にする」で、残りが数秒になる', left > 0 && left <= 5, `あと${left}秒`);
 
   // 開発用：逃げた状態 → 迎えに行く → やめる
   await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
-  await page.click('#settings'); await wait(200); // 待つ：設定のポップアップが開く（暫定：秒数）
-  await page.click('details.debug summary'); await page.click('[data-act="dbg-escape"]'); await wait(400); // 待つ：逃げた状態になり、知らせが出る（暫定：秒数）
+  await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-escape"]'); await page.waitForSelector('#alert:not([hidden])'); // 待つ：逃げた状態になり、知らせが出る
   check(r, '逃げると知らせが出る', await page.locator('#alert:not([hidden])').count());
   check(r, '逃げている間は、気持ちではなく「外に出ている」', (await page.textContent('#pet-card .feel')) === '外に出ている');
   await page.click('#alert [data-a="chase"]');
