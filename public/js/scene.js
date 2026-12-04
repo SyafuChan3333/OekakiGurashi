@@ -56,15 +56,35 @@ const GUEST_MOVE = {
 };
 
 // 絵を貼る板。下端が足元になるように置く
+// 足元の影（設計書 3.12）：床に落ちる、ぼんやりした楕円。跳ねて床から離れるほど小さく・薄くなる
+const SHADOW = { width: 0.72, depth: 0.26, opacity: 0.2 }; // 絵の幅・高さに対する割合と、濃さ
+const SHADOW_GEO = new THREE.CircleGeometry(0.5, 24);
+
 class Card {
-  constructor(height) {
+  // shadow：床に立つもの（相棒・お客さま）は足元に影を付ける
+  constructor(height, { shadow = false } = {}) {
     this.height = height;
     this.mat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat);
     this.group = new THREE.Group();
     this.group.add(this.mesh);
+    if (shadow) {
+      this.shadow = new THREE.Mesh(SHADOW_GEO, new THREE.MeshBasicMaterial({ color: '#3b2f28', transparent: true, opacity: SHADOW.opacity, depthWrite: false }));
+      this.shadow.rotation.x = -Math.PI / 2;
+      this.shadow.renderOrder = -1; // 床のすぐ上。ほかの物より先に描く
+      this.group.add(this.shadow);
+    }
     this.url = null;
     this.group.visible = false;
+  }
+  // 影を床に置き直す（毎コマ、位置を決めたあとに呼ぶ）。group が跳ねて浮いても、影は床に残る
+  ground() {
+    if (!this.shadow) return;
+    const g = this.group, k = g.scale.y || 1, lift = Math.max(0, g.position.y);
+    const f = 1 / (1 + lift * 3); // 浮くほど小さく・薄く
+    this.shadow.position.y = (0.006 - g.position.y) / k;
+    this.shadow.scale.set(this.mesh.scale.x * SHADOW.width * f, this.height * SHADOW.depth * f, 1);
+    this.shadow.material.opacity = SHADOW.opacity * f * (this.mat.opacity ?? 1);
   }
   async set(url) {
     if (!url) { this.group.visible = false; this.url = null; return; }
@@ -107,8 +127,8 @@ export class World {
     this.stage = new THREE.Group();
     this.scene.add(this.stage);
 
-    this.pet = new Card(1.3);
-    this.guest = new Card(1.2);
+    this.pet = new Card(1.3, { shadow: true });
+    this.guest = new Card(1.2, { shadow: true });
     this.dish = new Card(0.55);
     this.food = new Card(0.45);
     this.scene.add(this.pet.group, this.guest.group, this.dish.group, this.food.group);
@@ -305,7 +325,7 @@ export class World {
       const [sx, sz] = CAFE_SLOTS[slot];
       let a = this.actors.find(a => a.no === x.no && !a.leaving);
       if (!a) {
-        a = { no: x.no, card: new Card(1.2), mark: new Card(0.45), pos: new THREE.Vector3(), target: new THREE.Vector3(), alpha: 1, size: slot ? M.backScale : 1, delay: 0 };
+        a = { no: x.no, card: new Card(1.2, { shadow: true }), mark: new Card(0.45), pos: new THREE.Vector3(), target: new THREE.Vector3(), alpha: 1, size: slot ? M.backScale : 1, delay: 0 };
         this.scene.add(a.card.group, a.mark.group);
         a.pos.set(sx, 0, sz);
         if (!instant) { a.pos.x += M.enterFrom[0]; a.pos.z += M.enterFrom[1]; a.alpha = 0; a.delay = M.enterDelay; a.entering = true; }
@@ -444,6 +464,8 @@ export class World {
     if (this.dish.group.visible && this.dishWhere === 'pet') this.dish.group.position.set(this.petPos.x + 0.35, 1.05 + hop, this.petPos.z + 0.1);
     if (this.dish.group.visible && this.dishWhere === 'table') this.dish.group.position.set(0.15, 0.58, -0.3);
 
+    this.pet.ground(); this.guest.ground();
+    for (const a of this.actors) a.card.ground();
     this.renderer.render(this.scene, this.camera);
 
     // 吹き出しの位置
