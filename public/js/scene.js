@@ -152,6 +152,7 @@ const FURNITURE = {
     // ちゃぶ台（置き場所 small1 の土台）
     const [cx, , cz] = house.slots.find(sl => sl.id === 'small1').pos;
     w.cyl(0.6, 0.06, '#9b6b47', cx, 0.33, cz);
+    w.block(cx, cz, 0.6);
     for (const [dx, dz] of [[0.35, 0.35], [-0.35, 0.35], [0.35, -0.35], [-0.35, -0.35]]) w.box(0.07, 0.3, 0.07, '#7a5236', cx + dx, 0.15, cz + dz);
   },
 };
@@ -161,6 +162,18 @@ function plainFurniture(w, house) {
   w.box(1.95, 0.08, 0.1, '#fbf6ec', 1.1, 1.13, -half + 0.1);
   w.cyl(0.6, 0.18, '#c8b4d6', -half + 1.3, 0.09, half - 1.6);
   w.box(1.1, 0.5, 0.7, house.accent, half - 1.2, 0.25, -half + 1.0);
+  w.block(half - 1.2, -half + 1.0, 0.6);
+}
+// 相棒がうろうろするとき、家具や床の飾りを通り抜けないようにする（ぶつかる範囲は床の上の円）
+// 相棒の絵には幅があるので、相棒の側にもこの半径をとる
+const PET_RADIUS = 0.4;
+function crosses(from, to, { x, z, r }) {
+  // すでに範囲の中にいるとき（引っ越しの直後など）は、その範囲は気にしない（出られなくならないように）
+  if (Math.hypot(from.x - x, from.z - z) < r + PET_RADIUS) return false;
+  // 線分 from→to と、円の中心とのいちばん近い距離
+  const dx = to.x - from.x, dz = to.z - from.z, len = dx * dx + dz * dz;
+  const k = len ? Math.max(0, Math.min(1, ((x - from.x) * dx + (z - from.z) * dz) / len)) : 0;
+  return Math.hypot(from.x + dx * k - x, from.z + dz * k - z) < r + PET_RADIUS;
 }
 
 export class World {
@@ -255,6 +268,7 @@ export class World {
     // カフェのお客さまは、カフェのときだけ
     for (const a of this.actors || []) this.scene.remove(a.card.group, a.mark.group);
     this.actors = [];
+    this.blocks = []; // 相棒が通り抜けない範囲（block）
     // おへやの置き場所の飾り（床や台の絵は、影の形を共有しているので stage の外に置く）
     for (const d of this.slots?.values() || []) if (d.card) this.scene.remove(d.card.group);
     this.slots = new Map();
@@ -265,6 +279,9 @@ export class World {
       o.traverse(m => { m.geometry?.dispose(); if (m.material && !m.material.map?.isCanvasTexture) m.material.dispose?.(); });
     }
   }
+
+  // 相棒が通り抜けない範囲を足す（床の上の円）
+  block(x, z, r) { this.blocks.push({ x, z, r }); }
 
   box(w, h, d, color, x, y, z) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
@@ -304,6 +321,7 @@ export class World {
       } else {
         const card = new Card(h, { shadow: true, width: h * SLOT_WIDE });
         card.floor = y;
+        if (y === 0) this.block(x, z, h * SLOT_WIDE * 0.35); // 床の飾りは、相棒が通り抜けない
         card.group.position.set(x, y, z);
         this.scene.add(card.group);
         this.slots.set(slot.id, { card });
@@ -477,7 +495,12 @@ export class World {
       if (this.wait <= 0 && this.petPos.distanceTo(this.petTarget) < 0.05) {
         const b = this.bounds || 2, [a, c] = this.personality.wait;
         const near = this.personality.id === 'clingy' ? 0.45 : 1, narrow = portrait ? Math.min(1, 0.8 / b) : 1;
-        this.petTarget.set((Math.random() * 2 - 1) * b * near * narrow, 0, (Math.random() * 2 - 1) * b * 0.7 * near + 0.4);
+        // 行き先までのまっすぐな道が、家具や床の飾りにかからないものを選ぶ。何回か選んでもだめなら、この回は動かない
+        const next = new THREE.Vector3();
+        for (let i = 0; i < 8; i++) {
+          next.set((Math.random() * 2 - 1) * b * near * narrow, 0, (Math.random() * 2 - 1) * b * 0.7 * near + 0.4);
+          if (!this.blocks.some(o => crosses(this.petPos, next, o))) { this.petTarget.copy(next); break; }
+        }
         this.wait = (a + Math.random() * (c - a)) * feel.rest;
       }
     }
