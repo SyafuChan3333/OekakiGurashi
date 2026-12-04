@@ -68,6 +68,8 @@ check('いちばん古いセーブのポスターは、壁の飾りに移して�
 const mid = S.upgrade({ ...S.newState(), decor: undefined, placed: undefined, posters: [{ id: 'p-a', image: 'data:a' }, { id: 'p-b', image: 'data:b' }], poster: 'p-b' });
 check('ポスターの一覧を持つセーブは、全部を壁の飾りに移し、飾っていた1枚を壁の1つ目に置く', mid.decor.wall.length === 2 && S.placedItem(mid, S.slotById(mid, 'wall1'))?.id === 'p-b');
 check('スケッチブックに、ためた飾りが全部並ぶ', S.sketchbook(ps).filter(x => x.kind === 'decor').length === S.DECOR_MAX);
+{ const kept = JSON.parse(JSON.stringify(ps)); S.place(kept, wall, p2.id); S.startOver(kept);
+  check('相棒を迎え直しても、飾りと置き場所はそのまま', kept.decor.wall.length === S.DECOR_MAX && S.placedItem(kept, wall)?.id === p2.id); }
 
 // カフェ：出来ばえ「よい」でチップ
 const c = S.newState(); S.createPet(c, { name: 'c', personality: 'playful', image: 'x', self: false });
