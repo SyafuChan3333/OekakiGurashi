@@ -2,6 +2,7 @@
 // 絵（相棒・お客さま・料理）は板に貼って、いつもカメラのほうを向かせる。
 import * as THREE from './three.js';
 import { onDrag } from './input.js';
+import { SLOT_SIZES, SLOT_WIDE } from './data.js';
 
 const texCache = new Map();
 function loadTexture(url) {
@@ -61,9 +62,12 @@ const SHADOW = { width: 0.72, depth: 0.26, opacity: 0.2 }; // 絵の幅・高さ
 const SHADOW_GEO = new THREE.CircleGeometry(0.5, 24);
 
 class Card {
-  // shadow：床に立つもの（相棒・お客さま）は足元に影を付ける
-  constructor(height, { shadow = false } = {}) {
+  // shadow：床に立つもの（相棒・お客さま・床や台の飾り）は足元に影を付ける
+  // width：幅の上限。これより横長の絵は、幅に合わせて縮める（置き場所の枠。設計書 3.12）
+  constructor(height, { shadow = false, width = Infinity } = {}) {
     this.height = height;
+    this.width = width;
+    this.floor = 0; // 影を落とす面の高さ（台の上の飾りは台の高さ）
     this.mat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat);
     this.group = new THREE.Group();
@@ -80,10 +84,10 @@ class Card {
   // 影を床に置き直す（毎コマ、位置を決めたあとに呼ぶ）。group が跳ねて浮いても、影は床に残る
   ground() {
     if (!this.shadow) return;
-    const g = this.group, k = g.scale.y || 1, lift = Math.max(0, g.position.y);
+    const g = this.group, k = g.scale.y || 1, lift = Math.max(0, g.position.y - this.floor);
     const f = 1 / (1 + lift * 3); // 浮くほど小さく・薄く
-    this.shadow.position.y = (0.006 - g.position.y) / k;
-    this.shadow.scale.set(this.mesh.scale.x * SHADOW.width * f, this.height * SHADOW.depth * f, 1);
+    this.shadow.position.y = (this.floor + 0.006 - g.position.y) / k;
+    this.shadow.scale.set(this.mesh.scale.x * SHADOW.width * f, this.mesh.scale.y * SHADOW.depth * f, 1);
     this.shadow.material.opacity = SHADOW.opacity * f * (this.mat.opacity ?? 1);
   }
   async set(url) {
@@ -93,11 +97,70 @@ class Card {
     const t = await loadTexture(url).catch(() => null);
     if (!t || this.url !== url) return;
     this.mat.map = t; this.mat.needsUpdate = true;
-    const a = t.userData.aspect || 1;
-    this.mesh.scale.set(this.height * a, this.height, 1);
-    this.mesh.position.y = this.height / 2;
+    const a = t.userData.aspect || 1, h = Math.min(this.height, this.width / a);
+    this.mesh.scale.set(h * a, h, 1);
+    this.mesh.position.y = h / 2;
     this.group.visible = true;
   }
+}
+
+// 壁の置き場所：台紙に絵を貼る。絵は形に関係なく、縦横比を保って枠に収める（設計書 3.12）
+class WallFrame {
+  constructor(height, width) {
+    this.height = height; this.width = width;
+    this.group = new THREE.Group();
+    this.backing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#fbf6ec' }));
+    this.pic = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true }));
+    this.pic.position.z = 0.01;
+    this.group.add(this.backing, this.pic);
+    this.group.visible = false;
+    this.url = null;
+  }
+  async set(url) {
+    this.url = url;
+    if (!url) { this.group.visible = false; return; }
+    const t = await loadTexture(url).catch(() => null);
+    if (!t || this.url !== url) return;
+    const a = t.userData.aspect || 1, h = Math.min(this.height, this.width / a), w = h * a;
+    this.pic.material.map = t; this.pic.material.needsUpdate = true;
+    this.pic.scale.set(w, h, 1);
+    this.backing.scale.set(w + 0.1, h + 0.1, 1);
+    this.group.visible = true;
+  }
+}
+
+// おうちごとの立体の家具（設計書 3.12）。置き場所の位置は data.js の HOUSES.slots と合わせる
+// まだテーマの家具がないおうちは、共通の家具（窓・ラグ・棚）を置く
+const FURNITURE = {
+  washitsu(w, house) {
+    const half = house.size / 2;
+    // たたみのへり
+    for (const x of [-1, 1]) w.box(0.05, 0.012, house.size, '#7d6a48', x, 0.006, 0);
+    for (const z of [-1, 1]) w.box(house.size, 0.012, 0.05, '#7d6a48', 0, 0.006, z);
+    // 障子（奥の壁の右）
+    const sx = 1.1, sy = 1.55, sz = -half + 0.08;
+    w.box(2.0, 1.9, 0.04, '#fbf8ef', sx, sy, sz);
+    for (const dx of [-0.95, -0.475, 0, 0.475, 0.95]) w.box(0.05, 1.9, 0.07, '#b48a5e', sx + dx, sy, sz + 0.01);
+    for (const dy of [-0.93, -0.47, 0, 0.47, 0.93]) w.box(2.0, 0.05, 0.07, '#b48a5e', sx, sy + dy, sz + 0.01);
+    // 鴨居（障子の上の横木）
+    w.box(house.size, 0.1, 0.1, '#9c7650', 0, 2.55, -half + 0.1);
+    // 押し入れ（左の壁）：ふすま2枚
+    const ox = -half + 0.07;
+    w.box(0.04, 1.9, 2.4, '#efe3c8', ox, 1.0, -1.2);
+    w.box(0.06, 1.9, 0.05, '#9c7650', ox + 0.01, 1.0, -1.2);
+    for (const dz of [-0.7, 0.5]) w.box(0.06, 0.18, 0.08, '#7d6a48', ox + 0.02, 1.0, -1.2 + dz * 0.5);
+    // ちゃぶ台（置き場所 small1 の土台）
+    const [cx, , cz] = house.slots.find(sl => sl.id === 'small1').pos;
+    w.cyl(0.6, 0.06, '#9b6b47', cx, 0.33, cz);
+    for (const [dx, dz] of [[0.35, 0.35], [-0.35, 0.35], [0.35, -0.35], [-0.35, -0.35]]) w.box(0.07, 0.3, 0.07, '#7a5236', cx + dx, 0.15, cz + dz);
+  },
+};
+function plainFurniture(w, house) {
+  const s = house.size, half = s / 2;
+  w.box(1.8, 1.3, 0.06, '#dbe8ef', 1.1, 1.8, -half + 0.08);
+  w.box(1.95, 0.08, 0.1, '#fbf6ec', 1.1, 1.13, -half + 0.1);
+  w.cyl(0.6, 0.18, '#c8b4d6', -half + 1.3, 0.09, half - 1.6);
+  w.box(1.1, 0.5, 0.7, house.accent, half - 1.2, 0.25, -half + 1.0);
 }
 
 export class World {
@@ -192,6 +255,9 @@ export class World {
     // カフェのお客さまは、カフェのときだけ
     for (const a of this.actors || []) this.scene.remove(a.card.group, a.mark.group);
     this.actors = [];
+    // おへやの置き場所の飾り（床や台の絵は、影の形を共有しているので stage の外に置く）
+    for (const d of this.slots?.values() || []) if (d.card) this.scene.remove(d.card.group);
+    this.slots = new Map();
     this.otherTables = null;
     this.queueReady = false;
     for (const o of [...this.stage.children]) {
@@ -214,7 +280,8 @@ export class World {
   }
 
   // ---- おへや ----
-  showRoom(house, posterUrl) {
+  // decor：置き場所と、そこに置いている絵 [{ slot, image }]（store.js の roomDecor）
+  showRoom(house, decor = []) {
     if (this.failed) return;
     this.mode = 'room';
     this.clearStage();
@@ -225,31 +292,36 @@ export class World {
     this.box(s, 3.2, 0.1, house.wall, 0, 1.6, -half);
     this.box(0.1, 3.2, s, house.wall, -half, 1.6, 0);
     this.box(s, 0.25, 0.12, house.accent, 0, 0.12, -half + 0.08);
-    this.box(1.8, 1.3, 0.06, '#dbe8ef', 1.1, 1.8, -half + 0.08);
-    this.box(1.95, 0.08, 0.1, '#fbf6ec', 1.1, 1.13, -half + 0.1);
-    this.cyl(0.6, 0.18, '#c8b4d6', -half + 1.3, 0.09, half - 1.6);
-    this.box(1.1, 0.5, 0.7, house.accent, half - 1.2, 0.25, -half + 1.0);
-    // ポスター
-    const backing = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.15), new THREE.MeshBasicMaterial({ color: '#fbf6ec' }));
-    backing.position.set(-1.1, 1.8, -half + 0.065);
-    this.stage.add(backing);
-    this.posterBacking = backing;
-    this.posterMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.05), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true }));
-    this.posterMesh.position.set(-1.1, 1.8, -half + 0.075);
-    this.stage.add(this.posterMesh);
-    this.setPoster(posterUrl);
+    (FURNITURE[house.id] || plainFurniture)(this, house);
+    // 置き場所：枠を用意して、置いている絵を貼る
+    for (const slot of house.slots) {
+      const { h } = SLOT_SIZES[slot.size], [x, y, z] = slot.pos;
+      if (slot.size === 'wall') {
+        const f = new WallFrame(h, h * SLOT_WIDE);
+        f.group.position.set(x, y, z);
+        this.stage.add(f.group);
+        this.slots.set(slot.id, { frame: f });
+      } else {
+        const card = new Card(h, { shadow: true, width: h * SLOT_WIDE });
+        card.floor = y;
+        card.group.position.set(x, y, z);
+        this.scene.add(card.group);
+        this.slots.set(slot.id, { card });
+      }
+    }
+    this.setDecor(decor);
     this.guest.set(null);
     this.dish.set(null);
     this.camBase = { pos: new THREE.Vector3(0, 2.6, s * 0.95), look: new THREE.Vector3(0, 0.8, -0.2) };
     this.petPos.set(0, 0, 0.3);
     this.petTarget.copy(this.petPos);
   }
-  async setPoster(url) {
-    if (!this.posterMesh) return;
-    this.posterMesh.visible = this.posterBacking.visible = !!url;
-    if (!url) return;
-    const t = await loadTexture(url).catch(() => null);
-    if (t) { this.posterMesh.material.map = t; this.posterMesh.material.color.set('#ffffff'); this.posterMesh.material.needsUpdate = true; }
+  // 置き場所の絵を置き直す（decor は showRoom と同じ形）。いまのおへやにない置き場所は飛ばす
+  setDecor(decor) {
+    for (const { slot, image } of decor) {
+      const d = this.slots?.get(slot.id);
+      (d?.card || d?.frame)?.set(image);
+    }
   }
 
   // ---- カフェ ----
@@ -464,6 +536,7 @@ export class World {
     if (this.dish.group.visible && this.dishWhere === 'pet') this.dish.group.position.set(this.petPos.x + 0.35, 1.05 + hop, this.petPos.z + 0.1);
     if (this.dish.group.visible && this.dishWhere === 'table') this.dish.group.position.set(0.15, 0.58, -0.3);
 
+    for (const d of this.slots?.values() || []) if (d.card) { this.face(d.card.group); d.card.ground(); }
     this.pet.ground(); this.guest.ground();
     for (const a of this.actors) a.card.ground();
     this.renderer.render(this.scene, this.camera);

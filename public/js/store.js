@@ -1,5 +1,5 @@
 // ゲームの状態とルール。画面描画からは切り離す（6章）。
-import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
+import { PEN, STARTER_DISHES, GUESTS, HOUSES, SLOT_SIZES, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
 
 const KEY = 'oekaki-kurashi-v2';
 export const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
@@ -17,8 +17,8 @@ export function newState() {
     care: { dirty: 0, sick: 0, lonely: 0, status: 'ok' }, // status: ok | sick | escaped | gone
     shop: [], // コンビニに自分で足した商品だけ。はじめからある商品は SHOP_START から読む（shopItems。設計書 6.1）
     bag: { 's-cookie': 2, 's-ball': 1 }, // 持ち物（はじめはクッキー2つとボール） { 商品id: 個数 }。おもちゃは1つあれば何度でも遊べる
-    posters: [],          // 描いたポスター [{ id, image, self, drawnDay, drawnAt, pen? }]（設計書 3.9）
-    poster: null,         // 飾っているポスターの id（なければ null）
+    decor: emptyDecor(),  // 描いた飾り。置き場所の大きさごと { small: [{ id, image, self, drawnDay, drawnAt, pen? }], … }（設計書 3.12）
+    placed: {},           // 置き場所に置いている物 { 置き場所の id: 飾りの id }
     house: 'washitsu',
     owned: ['washitsu'],
     cafe: {
@@ -112,11 +112,18 @@ export function upgrade(s) {
   // 以前のセーブは、はじめからある商品もセーブに写していた → 外す（はじめからある商品は SHOP_START から読む）
   s.shop = (s.shop ?? []).filter(x => !SHOP_START.some(b => b.id === x.id));
   // 以前のセーブは、飾っていたポスターの絵そのものを poster に持っていた → 一覧の1枚目に移して飾る（設計書 3.9）
-  s.posters ??= [];
   if (s.poster && typeof s.poster === 'object') {
     const old = { id: 'p-old', image: s.poster.image, self: !!s.poster.self, drawnDay: s.poster.drawnDay ?? null };
-    s.posters.unshift(old); s.poster = old.id;
+    s.posters = [old, ...(s.posters ?? [])]; s.poster = old.id;
   }
+  // 以前のセーブは、ポスターだけを posters / poster に持っていた → 壁の飾りに移し、飾っていた1枚を壁の1つ目に置く（設計書 3.12）
+  s.decor = { ...emptyDecor(), ...s.decor };
+  s.placed ??= {};
+  if (s.posters) {
+    s.decor.wall.push(...s.posters);
+    if (s.poster) s.placed.wall1 = s.poster;
+  }
+  delete s.posters; delete s.poster;
   s.bag ??= {};
   s.bgmVolume ??= 0.5; s.seVolume ??= s.volume ?? 0.7; // 以前は音量が1つだった
   delete s.food; delete s.volume;
@@ -347,24 +354,34 @@ export function addDish(s, { name, cat, image, self, price }) {
   m.drawnAt = Date.now(); // 描いた時刻（スケッチブックの並べ替え用：設計書 2.6）
   return m;
 }
-// ---- ポスター（設計書 3.9。カフェのメニューと同じ扱い：12枚まで、いっぱいなら足せない） ----
-export const POSTER_MAX = 12;
-export const posterFull = s => s.posters.length >= POSTER_MAX;
-export const currentPoster = s => s.posters.find(p => p.id === s.poster) ?? null;
-// 描いたポスターを一覧に足して飾る。魔法のペンの同じ絵を2回選んだときは、前の1枚を飾り直す
-export function addPoster(s, { image, self, pen = null }) {
-  const same = !self && pen && s.posters.find(p => p.pen === pen);
-  if (same) { s.poster = same.id; return same; }
-  if (posterFull(s)) throw Error(`ポスターは${POSTER_MAX}枚までです`);
-  const p = { id: 'p-' + Date.now().toString(36), image, self, drawnDay: s.day, drawnAt: Date.now(), ...(pen ? { pen } : {}) };
-  s.posters.push(p);
-  s.poster = p.id;
-  return p;
+// ---- 飾りと置き場所（設計書 3.12。ためておくのは 3.9 のポスターと同じ扱い：大きさごとに12まで、いっぱいなら足せない） ----
+export const DECOR_MAX = 12;
+function emptyDecor() { return Object.fromEntries(Object.keys(SLOT_SIZES).map(k => [k, []])); }
+// おうちの置き場所の一覧（house を省くと、いま住んでいるおうち）
+export const houseSlots = (s, house = HOUSES.find(h => h.id === s.house)) => house.slots;
+export const slotById = (s, id) => houseSlots(s).find(x => x.id === id);
+export const decorFull = (s, size) => s.decor[size].length >= DECOR_MAX;
+// 置き場所に置いている物（なければ null）
+export const placedItem = (s, slot) => s.decor[slot.size].find(x => x.id === s.placed[slot.id]) ?? null;
+export const isPlaced = (s, id) => Object.values(s.placed).includes(id);
+// おうちの置き場所と、そこに置いている絵（scene.js に渡す形）
+export const roomDecor = (s, house) => houseSlots(s, house).map(slot => ({ slot, image: placedItem(s, slot)?.image ?? null }));
+// 置き場所に置く。null ならはずす。同じ物を別の置き場所に置いていたら、そちらからはずす（1つの物は1か所だけ）
+export function place(s, slot, id) {
+  if (id != null && !s.decor[slot.size].some(x => x.id === id)) throw Error('飾りが見つかりません');
+  for (const k of Object.keys(s.placed)) if (s.placed[k] === id) delete s.placed[k];
+  if (id == null) delete s.placed[slot.id]; else s.placed[slot.id] = id;
 }
-// 飾り替える。null ならはずす
-export function hangPoster(s, id) {
-  if (id != null && !s.posters.some(p => p.id === id)) throw Error('ポスターが見つかりません');
-  s.poster = id;
+// 描いた飾りを、置き場所の大きさの一覧に足して、そこに置く。魔法のペンの同じ絵を2回選んだときは、前の1つを置き直す
+export function addDecor(s, slot, { image, self, pen = null }) {
+  const list = s.decor[slot.size];
+  const same = !self && pen && list.find(x => x.pen === pen);
+  if (same) { place(s, slot, same.id); return same; }
+  if (decorFull(s, slot.size)) throw Error(`${SLOT_SIZES[slot.size].label}は${DECOR_MAX}までです`);
+  const it = { id: 'd-' + Date.now().toString(36), image, self, drawnDay: s.day, drawnAt: Date.now(), ...(pen ? { pen } : {}) };
+  list.push(it);
+  place(s, slot, it.id);
+  return it;
 }
 
 export function expandCafe(s) {
@@ -400,10 +417,11 @@ export function sketchbook(s) {
   for (const m of s.memories) add(m.kind === 'farewell' ? 'farewell' : 'before', m, m.day);
   for (const m of s.cafe.menu) if (m.drawnDay != null || m.self) add('dish', m, m.drawnDay);
   for (const it of s.shop) if (it.drawnDay != null || it.self) add(it.kind === 'toy' ? 'toy' : 'food', it, it.drawnDay);
-  for (const p of s.posters) add('poster', { ...p, name: 'ポスター' }, p.drawnDay, p.id === s.poster ? 'かざっている' : ''); // 飾っている1枚は種類の欄に添える
+  for (const [size, list] of Object.entries(s.decor)) // 置いている物は種類の欄に添える
+    for (const p of list) add('decor', { ...p, name: SLOT_SIZES[size].label }, p.drawnDay, isPlaced(s, p.id) ? 'かざっている' : '');
   const key = x => [x.at == null ? 0 : 1, x.at ?? x.day ?? -1]; // 時刻がないものが先（古い側）
   return list.map((x, i) => ({ ...x, i }))
     .sort((a, b) => { const [ka, va] = key(a), [kb, vb] = key(b); return ka - kb || va - vb || a.i - b.i; })
     .map(({ i, at, ...x }) => x);
 }
-export const SKETCH_KINDS = { pet: 'いまの相棒', before: '描き直す前の相棒', farewell: 'お別れした子', dish: '料理', food: 'ごはん', toy: 'おもちゃ', poster: 'ポスター' };
+export const SKETCH_KINDS = { pet: 'いまの相棒', before: '描き直す前の相棒', farewell: 'お別れした子', dish: '料理', food: 'ごはん', toy: 'おもちゃ', decor: '飾り' };

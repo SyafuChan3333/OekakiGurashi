@@ -122,6 +122,9 @@ img { -webkit-user-drag: none; }
 .btn.primary { background: var(--ink); color: var(--paper); box-shadow: 2px 3px 0 #8a7a66; }
 .btn.danger { background: #f7d3c5; }
 .btn.wide { width: 100%; }
+/* 模様替えの置き場所：置いている絵の小さな見本と、大きさ（設計書 3.12） */
+.slot-btn img { width: 28px; height: 28px; object-fit: contain; }
+.slot-btn small { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--sub); }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.pers { flex-direction: column; align-items: flex-start; }
 .btn.pers small { color: var(--sub); }
