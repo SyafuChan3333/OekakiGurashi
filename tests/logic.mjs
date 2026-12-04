@@ -193,6 +193,18 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, S.shopItems(mf).length === S.S
   check('次の日になると、さみしさは 0 に戻り、よごれは残る', l.care.lonely === 0 && l.care.dirty === 20);
 }
 
+// カフェの待たせすぎ：カフェにいて、まだ出せていない間だけ数え、CAFE_WAIT 秒で1回だけ知らせる
+{
+  const D = await import('../public/js/data.js');
+  const w = S.newState(); S.createPet(w, { name: 'w', personality: 'playful', image: 'x', self: true });
+  const evs = []; for (let i = 0; i < D.CAFE_WAIT + 5; i++) evs.push(S.tick(w, 1, i < 5 ? 'room' : 'cafe'));
+  check('おへやにいる間は数えない', w.cafe.waited === D.CAFE_WAIT);
+  check('待たせすぎの知らせは1回だけ', evs.filter(e => e === 'cafe-wait').length === 1);
+  S.nextGuest(w);
+  check('次のお客さまになると、数え直す', w.cafe.waited === 0);
+  check('お客さま全員に、待ちすぎのひとことがある', D.GUESTS.every(g => g.wait));
+}
+
 const ng = results.filter(r => !r).length;
 console.log(ng ? `\n${ng} 件 NG` : '\nすべて ok');
 process.exitCode = ng ? 1 : 0;

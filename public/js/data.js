@@ -15,13 +15,13 @@ export const CATEGORIES = {
   salty: { name: 'しょっぱいもの', icon: 'salty' },
 };
 
-// お客さま。pen：見た目に使う魔法のペンの相棒（PEN.companion の id。penSrc で絵を取り出す）。セリフは話し手ごとに口調を変える（5.2）
+// お客さま。wait：待たせすぎたときのひとこと（CAFE_WAIT 秒）。pen：見た目に使う魔法のペンの相棒（PEN.companion の id。penSrc で絵を取り出す）。セリフは話し手ごとに口調を変える（5.2）
 export const GUESTS = [
-  { id: 'hana', poor: 'ちょっと焦げてる？ でも、いい匂い。', name: 'はな', pen: 'cat2', wants: 'sweet', ask: '甘いの、ある？ おまかせで！', thanks: 'ん、おいしい。', special: 'これ、きみが描いたの？ 食べるのもったいないな。' },
-  { id: 'sora', poor: 'あれ、ちょっとこぼれてる？ ま、いっか！', name: 'そら', pen: 'cat1', wants: 'drink', ask: 'のど、からから〜。なんか飲みたい！', thanks: 'ぷはー、生き返った！', special: 'すごい、絵のまんまの味がする！' },
-  { id: 'kohaku', poor: '……形はともかく、腹はふくれた。', name: 'こはく', pen: 'cat0', wants: 'meal', ask: 'はらぺこ。急ぎでがっつりのを頼む。', thanks: 'うまい。また来る。', special: '……この絵、いいな。気に入った。' },
-  { id: 'tora', poor: 'ふふ、ちょっと不ぞろいだね。', name: 'とら', pen: 'cat4', wants: 'salty', ask: 'しょっぱいもの、つまみたい気分なんだ。', thanks: 'これこれ、こういうの。', special: '手描きのメニューって、なんか落ち着くね。' },
-  { id: 'mugi', poor: 'あ、えっと……おいしかった、です。', name: 'むぎ', pen: 'cat5', wants: 'sweet', ask: 'あの、甘いもの……ありますか。', thanks: 'おいしかったです。', special: 'わ……かわいい。写真、撮っていいですか。' },
+  { id: 'hana', poor: 'ちょっと焦げてる？ でも、いい匂い。', name: 'はな', pen: 'cat2', wants: 'sweet', ask: '甘いの、ある？ おまかせで！', wait: 'まだかな〜。甘いの、楽しみにしてるよ。', thanks: 'ん、おいしい。', special: 'これ、きみが描いたの？ 食べるのもったいないな。' },
+  { id: 'sora', poor: 'あれ、ちょっとこぼれてる？ ま、いっか！', name: 'そら', pen: 'cat1', wants: 'drink', ask: 'のど、からから〜。なんか飲みたい！', wait: 'のど、ひりひりしてきた〜。', thanks: 'ぷはー、生き返った！', special: 'すごい、絵のまんまの味がする！' },
+  { id: 'kohaku', poor: '……形はともかく、腹はふくれた。', name: 'こはく', pen: 'cat0', wants: 'meal', ask: 'はらぺこ。急ぎでがっつりのを頼む。', wait: '……まだか。腹が鳴ってる。', thanks: 'うまい。また来る。', special: '……この絵、いいな。気に入った。' },
+  { id: 'tora', poor: 'ふふ、ちょっと不ぞろいだね。', name: 'とら', pen: 'cat4', wants: 'salty', ask: 'しょっぱいもの、つまみたい気分なんだ。', wait: 'のんびり待ってるよ。でも、そろそろかな？', thanks: 'これこれ、こういうの。', special: '手描きのメニューって、なんか落ち着くね。' },
+  { id: 'mugi', poor: 'あ、えっと……おいしかった、です。', name: 'むぎ', pen: 'cat5', wants: 'sweet', ask: 'あの、甘いもの……ありますか。', wait: 'あの……まだ、でしょうか。', thanks: 'おいしかったです。', special: 'わ……かわいい。写真、撮っていいですか。' },
 ];
 
 // おうち（4軒）
@@ -118,6 +118,8 @@ export const PEN = {
 export const penSrc = (kind, id) => PEN[kind].find(x => x.id === id)?.src;
 // コンビニの店員さんの見た目（PEN.companion の id）
 export const SHOP_CLERK = 'cat7';
+// カフェ：お客さまが来てから、この秒数たっても出せていないと、待ちすぎのひとことを言う（料理のミニゲームやポップアップの間は数えない）
+export const CAFE_WAIT = 40;
 // カフェのメニューに、はじめから入っている料理（PEN.dish の id）
 export const STARTER_DISHES = ['hamburger', 'coffee', 'sandwich'];
 // コンビニに、はじめから並んでいる商品（PEN.food・PEN.toy の shop から作る）。セーブには写さない（store.js の shopItems）
