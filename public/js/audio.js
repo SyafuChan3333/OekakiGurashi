@@ -3,7 +3,9 @@
 // ファイルが読めないとき（artifacts のプレビューなど）は、効果音だけその場で合成した音で代わりにする。
 const DIR = 'assets/audio/';
 // 場所ごとの曲。ミニゲームとお絵かきの間は、その場所の曲を小さくして流し続ける
-const BGM = { room: 'hinatabokko.mp3', cafe: 'nohohonkissa.mp3' };
+// おへやは落ちついたテンポの「のほほん喫茶」。おでかけ（カフェ・コンビニ・おさんぽ）は「日向ぼっこ」が基本（2026-12-07）
+// 場所ごとに曲を変えたいときは、その場所の名前で足す（例：cafe: '…'）。ここにない場所は outing の曲
+const BGM = { room: 'nohohonkissa.mp3', outing: 'hinatabokko.mp3' };
 const QUIET = 0.35; // ミニゲーム・お絵かきの間の BGM の大きさ（ふだんに対する割合）
 const BGM_GAIN = 0.5, SE_GAIN = 0.8; // 音量のつまみを最大にしたときの大きさ
 // 効果音の一覧。音の区切り（どこを使うか・どこをくり返すか）はここに書き、鳴らす側は名前だけで呼ぶ
@@ -74,7 +76,7 @@ export function applyVolume() {
 
 // 場所が変わったら呼ぶ（'room' | 'cafe'。コンビニは 'room'）。曲が変わるときは、ゆっくり入れ替える
 export function setScene(name) {
-  scene = BGM[name] ? name : 'room';
+  scene = BGM[name] ? name : 'outing';
   startBgm();
 }
 

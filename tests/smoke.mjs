@@ -27,6 +27,8 @@ const readCoins = async () => parseCoinAmount(await page.textContent('#coins'));
 const coinsAbove = selfContained((parse, n) => parse(document.querySelector('#coins').textContent) > n);
 const waitForCoinsAbove = n => waitForPage(page, coinsAbove, parseCoinAmount, n);
 // 絵の src が、前の値から変わった
+// その名前のファイルを読み込み始めたか（BGM など）
+const loaded = selfContained(name => performance.getEntriesByType('resource').some(e => e.name.includes(name)));
 const srcChanged = selfContained((sel, before) => document.querySelector(sel)?.getAttribute('src') !== before);
 try {
   await passSplash(page);
@@ -55,7 +57,7 @@ try {
   await page.click('[data-act="go"]'); await page.waitForSelector('#pet-card');
   check(r, '相棒を迎えると、ステータス欄が出る', await page.locator('#pet-card').count());
   check(r, '相棒が話している間は、3Dの相棒が口パク（揺れ）する', (await page.getAttribute('#world', 'data-talking')) === '1');
-  check(r, 'タップのあと、おへやの BGM を読み込む', await page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('hinatabokko.mp3'))));
+  check(r, 'タップのあと、おへやの BGM を読み込む', await page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('nohohonkissa.mp3'))));
   check(r, 'ステータス欄は数値のバーではなく、気持ちのことば', !(await page.locator('#pet-card .bar').count()) && ['ごきげん', 'ふつう'].includes(await page.textContent('#pet-card .feel')));
   await page.screenshot({ path: OUT + 'smoke-room.png' });
 
@@ -77,6 +79,8 @@ try {
   check(r, '朝は、日数の横に「朝」と出て、おやすみのボタンがある', (await page.textContent('#day')).endsWith('・朝') && await page.locator('#sleep-btn:not([hidden])').count());
   check(r, 'おへやに場所の切り替えのタブはない（おでかけから行く）', !(await page.locator('[data-page]').count()) && await page.locator('[data-a="outing"]').count());
   await goOut('cafe'); await wait(500); // 待つ：カフェの3Dを作り直し、お客さまが並ぶ（暫定：秒数）
+  await waitForPage(page, loaded, 'hinatabokko.mp3'); // 待つ：おでかけの BGM の読み込みが始まる
+  check(r, 'おでかけ先（カフェ）では、おでかけの BGM（日向ぼっこ）を読み込む', true);
   check(r, 'おでかけ中は、おやすみのボタンが出ない', !(await page.locator('#sleep-btn:not([hidden])').count()));
   check(r, 'カフェの奥の席に、待っているお客さまと頼みたい種類の吹き出し（小さな店は1人）', (await page.getAttribute('#world', 'data-waiting')) === '1');
   await page.click('[data-a="menu"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：メニューのポップアップが開く
