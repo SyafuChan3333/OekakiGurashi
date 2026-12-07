@@ -63,7 +63,7 @@ async function init() {
     prefs: () => ({ sound: state.sound, bgmVolume: state.bgmVolume, seVolume: state.seVolume }),
     quiet: () => document.body.classList.contains('editing'), // ミニゲーム・お絵かきの間は BGM を小さく
   });
-  world = new World($('#world'), { onPet: petTouched, onAnchor: placeBubbles });
+  world = new World($('#world'), { onPet: petTouched, onGift: () => { if (page === 'walk' && walk?.stage === 'gift' && !modalOpen()) act('gift'); }, onAnchor: placeBubbles });
   onSay((who, ms) => { if (who === 'pet') world.talk(ms); });
   $('#sleep-btn').innerHTML = icon('moon', 22);
   $('#sleep-btn').addEventListener('click', () => { play('tap'); sleep(); });
@@ -497,13 +497,14 @@ function startWalk() {
 // 下のボタン：家の前は行き先の3つ、分かれ道は2択（ヒントつき）、歩いている間は進み具合、箱があれば「あけてみる」
 function walkActions() {
   const w = walk;
-  if (w.stage === 'front') return `<div class="walk-pick">${WALKS.map(x => `<button class="act walk-btn" data-a="walk-${x.id}"><span class="ic" style="--c:${WALK_LOOK[x.id][1]}">${icon(WALK_LOOK[x.id][0], 22)}</span><b>${x.name}</b><small>${x.note}</small></button>`).join('')}</div>`;
+  if (w.stage === 'front') return `<div class="walk-pick">${WALKS.map(x => `<button class="act walk-btn" data-a="walk-${x.id}"><span class="ic" style="--c:${WALK_LOOK[x.id][1]}">${icon(WALK_LOOK[x.id][0], 22)}</span><b>${x.name}</b></button>`).join('')}</div>`;
   if (w.stage === 'fork') return `<div class="walk-fork">${w.fork.map((c, i) => `<button class="act walk-btn" data-a="fork${i}"><b>${esc(c.name)}</b><small>${esc(c.hint)}</small></button>`).join('')}</div>`;
   if (w.stage === 'go' || w.stage === 'back') {
     const [from, to, sec] = w.stage === 'go' ? [0, 60, WALK_TIME.toFork] : [60, 100, WALK_TIME.afterFork];
     return `<div class="walk-bar card"><span>おさんぽ中</span><i><b style="--from:${from}%;--to:${to}%;--sec:${sec}s"></b></i></div>`;
   }
-  if (w.stage === 'gift') return `<div class="walk-fork"><button class="act walk-btn primary" data-a="gift"><b>あけてみる</b></button></div>`;
+  // 箱は 3D の中でタップしてあける（下のボタンでもあけられる）
+  if (w.stage === 'gift') return `<button class="walk-bar card walk-gift" data-a="gift">箱をタップして、あけてみよう</button>`;
   return '';
 }
 const WALK_LOOK = { park: ['tree', '#a6d08f'], river: ['wave', '#8fc6dd'], street: ['street', '#f1c45a'] };

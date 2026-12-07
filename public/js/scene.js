@@ -190,9 +190,10 @@ function crosses(from, to, { x, z, r }) {
 }
 
 export class World {
-  constructor(el, { onPet, onAnchor }) {
+  constructor(el, { onPet, onGift, onAnchor }) {
     this.el = el;
     this.onPet = onPet;
+    this.onGift = onGift; // おさんぽのプレゼントの箱をタップした
     this.onAnchor = onAnchor;
     this.yaw = 0;
     this.mode = 'room';
@@ -239,11 +240,12 @@ export class World {
 
     this.ray = new THREE.Raycaster();
     this.ndc = new THREE.Vector2();
-    let startX = 0, lastX = 0, overPet = false, strokes = 0, dir = 0, lastYaw = 0;
+    let startX = 0, lastX = 0, overPet = false, overGift = false, strokes = 0, dir = 0, lastYaw = 0;
     onDrag(this.renderer.domElement, {
       start: e => {
         startX = lastX = e.clientX; strokes = 0; dir = 0; lastYaw = this.yaw;
-        overPet = this.hitPet(e);
+        overGift = this.hitCard(this.gift, e); // 箱は相棒より先に見る（重なっていても箱をあけられるように）
+        overPet = !overGift && this.hitCard(this.pet, e);
       },
       move: e => {
         const dx = e.clientX - lastX;
@@ -257,6 +259,7 @@ export class World {
         lastX = e.clientX;
       },
       end: e => {
+        if (overGift && Math.abs(e.clientX - startX) < 10) this.onGift?.();
         if (overPet && strokes < 2 && Math.abs(e.clientX - startX) < 10) this.onPet?.('tap');
       },
     });
@@ -265,12 +268,13 @@ export class World {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
-  hitPet(e) {
-    if (!this.pet.group.visible) return false;
+  // 絵（Card）を指で押したか
+  hitCard(card, e) {
+    if (!card.group.visible) return false;
     const r = this.renderer.domElement.getBoundingClientRect();
     this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(this.ndc, this.camera);
-    return this.ray.intersectObject(this.pet.mesh).length > 0;
+    return this.ray.intersectObject(card.mesh).length > 0;
   }
 
   resize() {
@@ -417,11 +421,20 @@ export class World {
     const take = m => { this.stage.remove(m); this.movers.add(m); return m; };
     if (look === 'front') {
       // 家の前：左におうちの壁と玄関、右に生け垣。流さない
-      this.box(3.4, 3, 0.3, '#f3e6cf', -1.5, 1.5, -2.6);
-      this.box(3.8, 0.4, 0.8, '#c9705a', -1.5, 3.1, -2.5);
-      this.box(0.9, 1.9, 0.12, '#a27652', -0.9, 0.95, -2.4);
-      this.box(0.08, 0.08, 0.08, '#f1c45a', -0.6, 0.95, -2.32);
-      this.box(0.8, 0.6, 0.1, '#dbe8ef', -2.2, 1.7, -2.42);
+      // おうち：奥行きのある箱に、切妻の屋根（2枚の板）と、玄関の段と小さなひさし
+      const hx = -1.6, front = -2.5, depth = 3.2, hz = front - depth / 2;
+      this.box(3.4, 2.6, depth, '#f3e6cf', hx, 1.3, hz);
+      for (const side of [-1, 1]) {
+        const roof = this.box(3.9, 0.16, depth / 2 + 0.55, '#c9705a', hx, 3.05, hz + side * (depth / 4 + 0.1));
+        roof.rotation.x = side * 0.5;
+      }
+      this.box(3.5, 0.12, 0.12, '#8a6a48', hx, 2.62, front + 0.02);
+      this.box(0.95, 1.9, 0.1, '#a27652', -1.0, 0.95, front + 0.04);
+      this.box(0.08, 0.08, 0.08, '#f1c45a', -0.7, 0.95, front + 0.12);
+      this.box(1.3, 0.12, 0.6, '#b9ad98', -1.0, 0.06, front + 0.3);
+      this.box(1.3, 0.08, 0.5, '#8a6a48', -1.0, 2.1, front + 0.22);
+      this.box(0.8, 0.6, 0.1, '#dbe8ef', -2.4, 1.6, front + 0.04);
+      this.box(0.9, 0.08, 0.14, '#fffdf8', -2.4, 1.28, front + 0.08);
       for (let i = 0; i < 5; i++) this.box(0.08, 0.7, 0.08, '#fffdf8', 0.9 + i * 0.4, 0.35, -2.0);
       this.box(1.8, 0.08, 0.06, '#fffdf8', 1.7, 0.6, -2.0);
       this.ball(0.6, '#7fb26a', 1.9, 0.9, -2.9);

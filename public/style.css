@@ -68,12 +68,13 @@ img { -webkit-user-drag: none; }
 .act.walk-btn.primary small { color: inherit; }
 .walk-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; width: min(420px, calc(100vw - 2 * var(--edge))); }
 .walk-bar i { flex: 1; height: 12px; border-radius: 6px; border: 2px solid var(--ink); background: var(--ground); overflow: hidden; }
+.walk-gift { justify-content: center; font: inherit; font-size: 16px; color: var(--ink); min-height: 48px; }
 .walk-bar b { display: block; height: 100%; background: #a6d08f; animation: walk-fill var(--sec) linear forwards; }
 @keyframes walk-fill { from { width: var(--from); } to { width: var(--to); } }
 .found { display: flex; justify-content: center; padding: 8px 0; }
 .found img { width: 120px; height: 120px; object-fit: contain; }
 /* おでかけを選ぶ */
-.outing-btn { display: flex; align-items: center; gap: 12px; text-align: left; }
+.btn.outing-btn { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 10px 16px; text-align: left; } /* アイコンと文字の始まりを縦にそろえる */
 .outing-btn .ic { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--c); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; }
 .outing-btn b { display: block; font-weight: 400; font-size: 17px; }
 .outing-btn small { color: var(--sub); }

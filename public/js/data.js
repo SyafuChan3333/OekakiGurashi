@@ -163,15 +163,15 @@ export const SHOP_START = [
 export const PHASES = ['朝', '昼', '夕方'];
 export const OUTINGS_PER_DAY = 2; // おでかけできるのは朝と昼の2回（夕方はできない）
 // おさんぽ（設計書 3.13）
-// 行き先。tiers：分かれ道の2択が、それぞれどの段（WALK_TIERS）になりやすいか（重み）。find：見つかる物の種類の重み
+// 行き先（公園はおもちゃが多め、川べりはよく見つかるけどよごれやすい、商店街はごはんが多めでよごれにくい）。tiers：分かれ道の2択が、それぞれどの段（WALK_TIERS）になりやすいか（重み）。find：見つかる物の種類の重み
 // dirt：帰ってきたときにたまる汚れ（秒。HARAHARA.dirtyToSick と同じ物差し）
 // forks：分かれ道の2択の名前（どれか1組を出す）。look：外の景色（scene.js）
 export const WALKS = [
-  { id: 'park', name: '公園', note: 'おもちゃが多め', tiers: [1, 2, 1], find: { toy: 2, food: 1 }, dirt: 120,
+  { id: 'park', name: '公園', tiers: [1, 2, 1], find: { toy: 2, food: 1 }, dirt: 120,
     forks: [['草むら', 'ベンチのほう'], ['すべり台のほう', '花だん']], look: 'park' },
-  { id: 'river', name: '川べり', note: 'よく見つかるけど、よごれやすい', tiers: [2, 2, 0.5], find: { toy: 1, food: 1 }, dirt: 300,
+  { id: 'river', name: '川べり', tiers: [2, 2, 0.5], find: { toy: 1, food: 1 }, dirt: 300,
     forks: [['水ぎわ', '土手の上'], ['橋の下', '石の多いところ']], look: 'river' },
-  { id: 'street', name: '商店街', note: 'ごはんが多め。よごれにくい', tiers: [1, 2, 1], find: { toy: 1, food: 2 }, dirt: 40,
+  { id: 'street', name: '商店街', tiers: [1, 2, 1], find: { toy: 1, food: 2 }, dirt: 40,
     forks: [['パン屋さんのほう', '路地のほう'], ['八百屋さんのほう', '公民館のほう']], look: 'street' },
 ];
 // 分かれ道の段：見つかる確率と、そのヒントのことば。2択はそれぞれ別々に段を引き、ことばを1つ出す
