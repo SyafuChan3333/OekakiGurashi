@@ -164,6 +164,12 @@ function plainFurniture(w, house) {
   w.box(1.1, 0.5, 0.7, house.accent, half - 1.2, 0.25, -half + 1.0);
   w.block(half - 1.2, -half + 1.0, 0.6);
 }
+// 時間帯ごとの光（設計書 3.7）：空の光・日ざしの色と強さ、おへやの背景に混ぜる色
+const TIME_LIGHT = [
+  { sky: '#f2f6ff', hemi: 2.25, sun: '#ffffff', sunI: 1.1, tint: '#dfe9f2', mix: 0.12 }, // 朝：すこし青みのある、すっきりした光
+  { sky: '#fff8ee', hemi: 2.2, sun: '#ffffff', sunI: 1.2, tint: '#ffffff', mix: 0 },      // 昼：いままでの光
+  { sky: '#ffd2a6', hemi: 1.95, sun: '#ffab6b', sunI: 1.05, tint: '#e69a62', mix: 0.22 }, // 夕方：だいだい色
+];
 // 相棒がうろうろするとき、家具や床の飾りを通り抜けないようにする（ぶつかる範囲は床の上の円）
 // 相棒の絵には幅があるので、相棒の側にもこの半径をとる
 const PET_RADIUS = 0.4;
@@ -196,10 +202,13 @@ export class World {
     el.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    this.scene.add(new THREE.HemisphereLight(0xfff8ee, 0xcbb89a, 2.2));
+    this.hemi = new THREE.HemisphereLight(0xfff8ee, 0xcbb89a, 2.2);
+    this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.2);
     sun.position.set(3, 6, 4);
     this.scene.add(sun);
+    this.sun = sun;
+    this.time = 1;
     this.stage = new THREE.Group();
     this.scene.add(this.stage);
 
@@ -297,6 +306,15 @@ export class World {
   }
 
   // ---- おへや ----
+  // 時間帯の光（設計書 3.7）。0＝朝・1＝昼・2＝夕方。場所を作るとき（showRoom など）に使う
+  setTimeOfDay(i) {
+    this.time = i;
+    if (!this.hemi) return;
+    const L = TIME_LIGHT[i] || TIME_LIGHT[1];
+    this.hemi.color.set(L.sky); this.hemi.intensity = L.hemi;
+    this.sun.color.set(L.sun); this.sun.intensity = L.sunI;
+  }
+
   // decor：置き場所と、そこに置いている絵 [{ slot, image }]（store.js の roomDecor）
   showRoom(house, decor = []) {
     if (this.failed) return;
@@ -304,7 +322,7 @@ export class World {
     this.clearStage();
     const s = house.size, half = s / 2;
     this.bounds = half - 0.9;
-    this.scene.background = new THREE.Color(house.wall);
+    this.scene.background = new THREE.Color(house.wall).lerp(new THREE.Color(TIME_LIGHT[this.time].tint), TIME_LIGHT[this.time].mix);
     this.box(s, 0.1, s, house.floor, 0, -0.05, 0);
     this.box(s, 3.2, 0.1, house.wall, 0, 1.6, -half);
     this.box(0.1, 3.2, s, house.wall, -half, 1.6, 0);

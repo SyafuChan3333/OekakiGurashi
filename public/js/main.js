@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
-import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, SLOT_SIZES, CAFE_LEVELS, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING, CAFE_WAIT } from './data.js';
+import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, SLOT_SIZES, CAFE_LEVELS, PHASES, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING, CAFE_WAIT } from './data.js';
 import { World } from './scene.js';
 import { $, $$, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
@@ -65,7 +65,9 @@ async function init() {
   });
   world = new World($('#world'), { onPet: petTouched, onAnchor: placeBubbles });
   onSay((who, ms) => { if (who === 'pet') world.talk(ms); });
-  $('#places').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b) go(b.dataset.page); });
+  $('#sleep-btn').innerHTML = icon('moon', 22);
+  $('#sleep-btn').addEventListener('click', () => { play('tap'); sleep(); });
+  $('#go-home').addEventListener('click', () => { play('tap'); goHome(); });
   $('#settings').addEventListener('click', settings);
   $('#next-guest').addEventListener('click', () => act('next').catch(err => toast(err.message)));
   $('#sketchbook-btn').addEventListener('click', () => { play('tap'); sketchbook(); });
@@ -82,8 +84,11 @@ async function init() {
   document.body.dataset.ready = '1'; // 起動が終わった印（テストはこれを待ってから確かめる）
 }
 
+// おでかけ先（設計書 3.7）
+const OUTINGS = { cafe: 'カフェ', shop: 'コンビニ' };
 function go(p) {
   page = p;
+  world.setTimeOfDay(state.phase);
   if (p === 'room') { world.showRoom(house(), S.roomDecor(state, house())); setScene('room'); }
   if (p === 'cafe') { world.showCafe(state.cafe.level); setScene('cafe'); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
   if (p === 'shop') { world.showShop(); world.setGuest(penSrc('companion', SHOP_CLERK)); setScene('shop'); say('guest', 'いらっしゃいませ〜', 2500); }
@@ -141,9 +146,12 @@ function petCard() {
 let shownFeeling = '';
 function renderHUD() {
   $('#coins').textContent = state.coins.toLocaleString();
-  $('#day').textContent = `${state.day}日目`;
+  $('#day').textContent = `${state.day}日目・${S.phaseName(state)}`;
   $('#mode-chip').hidden = state.mode !== 'harahara';
-  $$('#places [data-page]').forEach(b => b.setAttribute('aria-current', b.dataset.page === (page === 'house' ? 'room' : page) ? 'page' : 'false'));
+  // おやすみは、おへやにいるときだけ。おでかけ中は、いまいる場所と「おうちに帰る」（設計書 3.7）
+  $('#sleep-btn').hidden = !state.started || page !== 'room';
+  $('#place-bar').hidden = !OUTINGS[page];
+  $('#place-name').textContent = OUTINGS[page] || '';
   const st = $('#status');
   if (!state.started) { st.innerHTML = ''; }
   else if (page === 'room') {
@@ -177,14 +185,14 @@ function renderAlert() {
 
 // アイコンの丸の色（ボタンごとに色を分ける）
 const A = {
-  bag: ['bag', 'バッグ', '#f1c45a'], bath: ['bath', 'お風呂', '#8fc6dd'], sleep: ['moon', 'おやすみ', '#b9a8dc'], remodel: ['sofa', 'お部屋', '#a6d08f'], store: ['shop', 'お店', '#e9c58a'],
+  bag: ['bag', 'バッグ', '#f1c45a'], bath: ['bath', 'お風呂', '#8fc6dd'], remodel: ['sofa', 'お部屋', '#a6d08f'], outing: ['out', 'おでかけ', '#f0a07e'], store: ['shop', 'お店', '#e9c58a'],
   buy: ['cart', '買う', '#f0a07e'], newitem: ['pen', '新しく描く', '#f2b3c8'],
   feed: ['bowl', 'ごはん'], play: ['ball', 'あそぶ'], draw: ['pen', '描く'],
   menu: ['book', 'メニュー', '#f0a07e'], cook: ['pot', '作る', '#e8826a'], serve: ['tray', '運ぶ', '#f1c45a'], next: ['next', 'つぎの人', '#a6d08f'],
   prev: ['back', 'まえ', '#d9d0c0'], fwd: ['next', 'つぎ', '#d9d0c0'], live: ['house', 'ここに住む', '#a6d08f'], leave: ['close', 'もどる', '#d9d0c0'], more: ['more', 'その他', '#e6dfd2'],
 };
 function actionList() {
-  if (page === 'room') return ['bag', 'bath', 'sleep', 'remodel'];
+  if (page === 'room') return ['bag', 'bath', 'remodel', 'outing'];
   if (page === 'shop') return ['buy', 'newitem'];
   if (page === 'cafe') {
     const c = state.cafe;
@@ -235,7 +243,7 @@ async function act(a) {
   if (a === 'newitem') return newItem();
   if (a === 'touchup') return touchUp();
   if (a === 'bath') { const r = await runMinigame('bath', { petName: state.pet.name, petImage: state.pet.image }); S.applyBath(state, r); if (r.done) { world.happy(); say('pet', r.quality === 'good' ? 'ふわっふわ！ 気持ちよかった〜' : pick(LINES.bath)); } syncPet(); }
-  if (a === 'sleep') return sleep();
+  if (a === 'outing') return outingMenu();
   if (a === 'chase') return chase();
   if (a === 'restart') { S.startOver(state); await persist(); go('room'); return startFlow(); }
   if (a === 'menu') return cafeMenu();
@@ -369,7 +377,7 @@ function bagMenu() {
     wide: true,
     onAct: async (a, el) => {
       if (a === 'close') return;
-      if (a === 'shop') { closeModal(); return go('shop'); }
+      if (a === 'shop') { closeModal(); return outingMenu(); }
       if (a === 'food') {
         const it = S.useFood(state, el.dataset.id);
         closeModal();
@@ -440,8 +448,28 @@ function newItem() {
   });
 }
 
+// ---- おでかけ（設計書 3.7）：おへやの「おでかけ」から選ぶ。1日2回（朝・昼）まで。帰ると時間帯が進む ----
+function outingMenu() {
+  if (!S.canGoOut(state)) { say('pet', '今日はもう遅いから、また明日ね'); return; }
+  const item = (id, ic, c, name, note) => `<button class="btn wide outing-btn" data-act="${id}"><span class="ic" style="--c:${c}">${icon(ic, 22)}</span><span><b>${name}</b><small>${note}</small></span></button>`;
+  modal(`<h2>おでかけ</h2><p class="note">帰ってくると時間が進むよ</p><div class="list">
+    ${item('cafe', 'pot', '#e8826a', 'カフェ', 'おしごと。お客さまに料理を出す')}
+    ${item('shop', 'cart', '#f1c45a', 'コンビニ', 'おかいもの。ごはんとおもちゃ')}
+  </div>`, {
+    onAct: a => { if (!OUTINGS[a]) return; closeModal(); go(a); },
+  });
+}
+async function goHome() {
+  S.comeHome(state);
+  go('room');
+  say('pet', S.canGoOut(state) ? 'ただいま' : 'ただいま。今日はたくさんおでかけしたね', 2500);
+  await persist();
+}
+
 function sleep() {
-  modal(`<h2>今日はおやすみする？</h2><p class="note">次の日になります。${state.modeNext !== state.mode ? `明日から${state.modeNext === 'harahara' ? 'ハラハラモード' : 'ふつうのモード'}になります。` : ''}</p><button class="btn primary wide" data-act="ok">おやすみ</button>`, {
+  // 朝・昼は、おでかけのことでひとこと確かめる（設計書 3.7）
+  const title = !S.canGoOut(state) ? '今日はおやすみする？' : S.notOutYet(state) ? '今日はまだおでかけしてないけど、もうやすむ？' : 'まだおでかけできるけど、もうやすむ？';
+  modal(`<h2>${title}</h2><p class="note">次の日の朝になります。${state.modeNext !== state.mode ? `明日から${state.modeNext === 'harahara' ? 'ハラハラモード' : 'ふつうのモード'}になります。` : ''}</p><button class="btn primary wide" data-act="ok">おやすみ</button>`, {
     onAct: async a => {
       if (a !== 'ok') return;
       closeModal();
@@ -449,7 +477,7 @@ function sleep() {
       setTimeout(async () => {
         S.nextDay(state); await persist();
         document.body.classList.remove('night');
-        syncPet(); renderHUD();
+        go('room'); // 朝の光に変える
         if (state.care.status !== 'gone') say('pet', pick(LINES.morning));
       }, 900);
     },
@@ -695,7 +723,7 @@ function settings() {
         if (a === 'dbg-wait') { state.cafe.waited = CAFE_WAIT - 2; toast('2秒ほどで、お客さまがひとこと言います（カフェにいるとき）'); }
         if (a === 'dbg-lonely') { c.lonely = Math.max(c.lonely, FEELING.lonely); toast('さみしい状態にしました。なでると戻ります'); }
         if (a === 'dbg-coins') { state.coins += 1000; toast('コインを1000ふやしました'); }
-        if (a === 'dbg-day') { S.nextDay(state); toast(`${state.day}日目にしました`); }
+        if (a === 'dbg-day') { S.nextDay(state); toast(`${state.day}日目にしました`); if (page === 'room') go('room'); }
         closeModal(); syncPet(); await persist(); renderHUD();
       }
       if (a === 'reset') {

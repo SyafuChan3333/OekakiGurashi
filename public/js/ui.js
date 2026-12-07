@@ -28,6 +28,8 @@ const P = {
   eraser: '<path d="M7 20h12M5 15l8-8 6 6-6 6H9z"/>',
   frame: '<rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 15l5-4 4 3 3-2 4 3"/>',
   house: '<path d="M4 11l8-6 8 6v9H4z"/><path d="M10 20v-5h4v5"/>',
+  // おでかけ：ひらいたドアと、外へ向かう矢印
+  out: '<path d="M4 20V4h9v16"/><path d="M13 4l4 2v16l-4-2"/><path d="M19 12h3M20.5 10.5L22 12l-1.5 1.5"/>',
   shop: '<path d="M4 9h16l-1-4H5z"/><path d="M5 9v11h14V9M9 20v-6h6v6"/>',
   heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
   next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
