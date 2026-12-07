@@ -163,7 +163,14 @@ export function needs(s) {
   return list;
 }
 // いまの気持ち（FEELINGS のキー）。相棒がそこにいないとき（逃げた・お別れした）は null
-export function feeling(s, now = Date.now()) {
+// out：おでかけ中（カフェ・コンビニ・おさんぽ）。外ではしょんぼり・すねているを見せず「ふつう」にする（2026-12-07）
+// 汚れやさみしさは裏でいつもどおり数えるので、おへやに帰ると本当の気持ちに戻る
+const GLOOMY = ['down', 'sulky'];
+export function feeling(s, now = Date.now(), { out = false } = {}) {
+  const f = feelingAtHome(s, now);
+  return out && GLOOMY.includes(f) ? 'normal' : f;
+}
+function feelingAtHome(s, now) {
   if (!s.started || !s.pet || s.care.status === 'gone' || s.care.status === 'escaped') return null;
   if (now - (joyAt.get(s) ?? -Infinity) < FEELING.happySec * 1000) return 'happy';
   if (s.mode === 'harahara' && s.care.lonely >= FEELING.lonely) return 'sulky';
