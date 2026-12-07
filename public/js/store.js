@@ -1,5 +1,5 @@
 // ゲームの状態とルール。画面描画からは切り離す（6章）。
-import { PEN, STARTER_DISHES, GUESTS, HOUSES, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
+import { PEN, STARTER_DISHES, GUESTS, HOUSES, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, WALKS, WALK_TIERS, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
 
 const KEY = 'oekaki-kurashi-v2';
 export const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
@@ -257,6 +257,48 @@ export const canGoOut = s => s.phase < OUTINGS_PER_DAY;
 export const notOutYet = s => s.phase === 0;
 // おでかけから帰る：時間帯が1つ進む
 export function comeHome(s) { s.phase = Math.min(s.phase + 1, PHASES.length - 1); }
+
+// ---- おさんぽ（設計書 3.13） ----
+// rnd：0〜1 を返す関数（テストで決まった値を渡せるように）
+const weighted = (weights, rnd) => {
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = rnd() * total;
+  for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) return i; }
+  return weights.length - 1;
+};
+export const walkById = id => WALKS.find(w => w.id === id);
+// 分かれ道の2択：名前と、それぞれ別々に引いた段（見つかる確率）と、その段のヒントのことば
+export function walkFork(walk, rnd = Math.random) {
+  const names = walk.forks[Math.floor(rnd() * walk.forks.length)];
+  const used = [];
+  return names.map(name => {
+    const tier = weighted(walk.tiers, rnd), hints = WALK_TIERS[tier].hints.filter(h => !used.includes(h)); // 2つが同じことばにならないように
+    const hint = hints[Math.floor(rnd() * hints.length)];
+    used.push(hint);
+    return { name, tier, chance: WALK_TIERS[tier].chance, hint };
+  });
+}
+// 選んだ道で、プレゼントが見つかるか試す。見つかれば中身（コンビニの商品）を決めてバッグに入れ、その商品を返す
+// 中身は行き先の重み（find）で種類を選ぶ。おもちゃは持っていないものだけ。持っていないおもちゃがなければ、ごはんにする
+export function walkTry(s, walk, choice, rnd = Math.random) {
+  if (rnd() >= choice.chance) return null;
+  const items = shopItems(s), toys = items.filter(x => x.kind === 'toy' && !s.bag[x.id]), foods = items.filter(x => x.kind === 'food');
+  let kind = ['toy', 'food'][weighted([walk.find.toy, walk.find.food], rnd)];
+  if (kind === 'toy' && !toys.length) kind = 'food';
+  const list = kind === 'toy' ? toys : foods;
+  if (!list.length) return null;
+  const it = list[Math.floor(rnd() * list.length)];
+  s.bag[it.id] = (s.bag[it.id] || 0) + 1;
+  return it;
+}
+// おさんぽから帰ったとき：さみしさは 0、うれしい気持ちが上がり、行き先に応じて汚れがたまる
+export function walkDone(s, walk) {
+  s.care.lonely = 0;
+  gain(s, 'mood', 15);
+  gain(s, 'bond', 4);
+  s.care.dirty += walk.dirt;
+  cheer(s);
+}
 
 export function nextDay(s) {
   s.day++;

@@ -162,6 +162,26 @@ export const SHOP_START = [
 // 1日の区切り（設計書 3.7）。時間帯は行動で進む：おでかけから帰ると1つ進み、おやすみで次の日の朝に戻る
 export const PHASES = ['朝', '昼', '夕方'];
 export const OUTINGS_PER_DAY = 2; // おでかけできるのは朝と昼の2回（夕方はできない）
+// おさんぽ（設計書 3.13）
+// 行き先。tiers：分かれ道の2択が、それぞれどの段（WALK_TIERS）になりやすいか（重み）。find：見つかる物の種類の重み
+// dirt：帰ってきたときにたまる汚れ（秒。HARAHARA.dirtyToSick と同じ物差し）
+// forks：分かれ道の2択の名前（どれか1組を出す）。look：外の景色（scene.js）
+export const WALKS = [
+  { id: 'park', name: '公園', note: 'おもちゃが多め', tiers: [1, 2, 1], find: { toy: 2, food: 1 }, dirt: 120,
+    forks: [['草むら', 'ベンチのほう'], ['すべり台のほう', '花だん']], look: 'park' },
+  { id: 'river', name: '川べり', note: 'よく見つかるけど、よごれやすい', tiers: [2, 2, 0.5], find: { toy: 1, food: 1 }, dirt: 300,
+    forks: [['水ぎわ', '土手の上'], ['橋の下', '石の多いところ']], look: 'river' },
+  { id: 'street', name: '商店街', note: 'ごはんが多め。よごれにくい', tiers: [1, 2, 1], find: { toy: 1, food: 2 }, dirt: 40,
+    forks: [['パン屋さんのほう', '路地のほう'], ['八百屋さんのほう', '公民館のほう']], look: 'street' },
+];
+// 分かれ道の段：見つかる確率と、そのヒントのことば。2択はそれぞれ別々に段を引き、ことばを1つ出す
+export const WALK_TIERS = [
+  { chance: 0.9, hints: ['なにかが光った？', 'ひらひらしたものが見える', 'がさがさ音がする'] },
+  { chance: 0.5, hints: ['いいにおいがする', '誰かが鼻歌を歌っている', '鳥が集まっている'] },
+  { chance: 0.2, hints: ['風が気持ちよさそう', 'ひなたぼっこによさそう', 'しずかで落ちつく'] },
+];
+// 歩く時間（秒）：分かれ道まで、分かれ道のあと
+export const WALK_TIME = { toFork: 6, afterFork: 4 };
 export const HARAHARA = {
   multiplier: 1.5,
   // 時計は、おへや・カフェ・コンビニの画面を見ている間だけ進む（ポップアップ・ミニゲーム・お絵かきの間は止まる）
@@ -206,7 +226,7 @@ export const FEELING = {
   dirty: HARAHARA.dirtyToSick / 2, // よごれ（秒）が、病気になるまでの半分を過ぎたら
   lonely: HARAHARA.lonelyToEscape / 2, // さみしさ（秒）が、逃げ出すまでの半分を過ぎたら。ハラハラモードでは「すねる」
   // さみしさの増え方（1秒あたり）。カフェとコンビニでは相棒もそばにいるので、おへやの半分。料理を出す・次の日になるでも 0 に戻る
-  lonelyRate: { room: 1, cafe: 0.5, shop: 0.5 },
+  lonelyRate: { room: 1, cafe: 0.5, shop: 0.5, walk: 0 }, // おさんぽ中はずっといっしょ
   happySec: 5, // なでた・遊んだ・ごはん・お風呂のあと、「うれしい」が続く秒数
 };
 

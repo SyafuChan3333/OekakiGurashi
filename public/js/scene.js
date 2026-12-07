@@ -170,6 +170,13 @@ const TIME_LIGHT = [
   { sky: '#fff8ee', hemi: 2.2, sun: '#ffffff', sunI: 1.2, tint: '#ffffff', mix: 0 },      // 昼：いままでの光
   { sky: '#ffd2a6', hemi: 1.95, sun: '#ffab6b', sunI: 1.05, tint: '#e69a62', mix: 0.22 }, // 夕方：だいだい色
 ];
+// おさんぽの景色（設計書 3.13）。kind：道の両わきに並べる物
+const OUTDOOR = {
+  front: { sky: '#dcecf3', ground: '#a9cf8f', path: '#e6d7b5' },
+  park: { sky: '#dcecf3', ground: '#a9cf8f', path: '#e6d7b5', kind: 'trees' },
+  river: { sky: '#d8e8f3', ground: '#b8cf93', path: '#e3d6b8', kind: 'river' },
+  street: { sky: '#e6ecef', ground: '#d8d2c4', path: '#c9c2b2', kind: 'houses' },
+};
 // 相棒がうろうろするとき、家具や床の飾りを通り抜けないようにする（ぶつかる範囲は床の上の円）
 // 相棒の絵には幅があるので、相棒の側にもこの半径をとる
 const PET_RADIUS = 0.4;
@@ -216,7 +223,8 @@ export class World {
     this.guest = new Card(1.2, { shadow: true });
     this.dish = new Card(0.55);
     this.food = new Card(0.45);
-    this.scene.add(this.pet.group, this.guest.group, this.dish.group, this.food.group);
+    this.gift = new Card(0.55, { shadow: true }); // おさんぽで見つけるプレゼントの箱
+    this.scene.add(this.pet.group, this.guest.group, this.dish.group, this.food.group, this.gift.group);
     // カフェのお客さま（いまの席と奥の席）。一人ずつ独立して動く（setQueue）
     this.actors = [];
     this.petPos = new THREE.Vector3(0, 0, 0.5);
@@ -283,6 +291,8 @@ export class World {
     this.slots = new Map();
     this.otherTables = null;
     this.queueReady = false;
+    this.movers = null; this.strolling = false; // おさんぽの景色（流れる物）
+    this.gift?.set(null);
     for (const o of [...this.stage.children]) {
       this.stage.remove(o);
       o.traverse(m => { m.geometry?.dispose(); if (m.material && !m.material.map?.isCanvasTexture) m.material.dispose?.(); });
@@ -392,6 +402,63 @@ export class World {
     this.petTarget.copy(this.petPos);
   }
   // ---- コンビニ ----
+  // おさんぽの外の景色（設計書 3.13）。look：'front'（家の前）・'park'・'river'・'street'
+  // 家の前のほかは、道の両わきの物（木・家など）が手前へ流れて、相棒が歩いているように見せる（setStrolling）
+  showOutdoor(look) {
+    if (this.failed) return;
+    this.mode = 'outdoor';
+    this.clearStage();
+    const L = OUTDOOR[look] || OUTDOOR.park;
+    this.scene.background = new THREE.Color(L.sky).lerp(new THREE.Color(TIME_LIGHT[this.time].tint), TIME_LIGHT[this.time].mix);
+    this.box(40, 0.1, 40, L.ground, 0, -0.05, -8);
+    this.box(1.7, 0.02, 40, L.path, 0, 0.01, -8);
+    this.movers = new THREE.Group();
+    this.stage.add(this.movers);
+    const take = m => { this.stage.remove(m); this.movers.add(m); return m; };
+    if (look === 'front') {
+      // 家の前：左におうちの壁と玄関、右に生け垣。流さない
+      this.box(3.4, 3, 0.3, '#f3e6cf', -1.5, 1.5, -2.6);
+      this.box(3.8, 0.4, 0.8, '#c9705a', -1.5, 3.1, -2.5);
+      this.box(0.9, 1.9, 0.12, '#a27652', -0.9, 0.95, -2.4);
+      this.box(0.08, 0.08, 0.08, '#f1c45a', -0.6, 0.95, -2.32);
+      this.box(0.8, 0.6, 0.1, '#dbe8ef', -2.2, 1.7, -2.42);
+      for (let i = 0; i < 5; i++) this.box(0.08, 0.7, 0.08, '#fffdf8', 0.9 + i * 0.4, 0.35, -2.0);
+      this.box(1.8, 0.08, 0.06, '#fffdf8', 1.7, 0.6, -2.0);
+      this.ball(0.6, '#7fb26a', 1.9, 0.9, -2.9);
+    } else {
+      for (let z = -18; z < 4; z += 2.2) for (const side of [-1, 1]) {
+        const x = side * (1.7 + Math.random() * 1.6), k = Math.random();
+        if (L.kind === 'trees') { take(this.cyl(0.08, 0.7, '#8a6244', x, 0.35, z)); take(this.ball(0.45 + k * 0.25, k > 0.5 ? '#7fb26a' : '#93c27c', x, 1.0, z)); }
+        if (L.kind === 'river') {
+          if (side < 0) { take(this.box(2.6, 0.03, 2.2, '#9fc8e0', -3.0, 0.02, z)); take(this.box(0.05, 0.5, 0.05, '#7fa25e', -1.3, 0.25, z + k)); }
+          else { take(this.cyl(0.08, 0.7, '#8a6244', x, 0.35, z)); take(this.ball(0.5, '#86b873', x, 1.0, z)); }
+        }
+        if (L.kind === 'houses') {
+          const c = ['#f3e6cf', '#e9d4c4', '#e3e6d2', '#f0dcc0'][Math.floor(k * 4)];
+          take(this.box(1.4, 1.6 + k, 1.9, c, side * 2.3, 0.8 + k / 2, z));
+          take(this.box(0.5, 0.1, 1.6, ['#e2603f', '#5f8fc4', '#7fae6a', '#f1c45a'][Math.floor(k * 4)], side * 1.45, 1.2, z));
+        }
+      }
+    }
+    this.guest.set(null); this.dish.set(null); this.food.set(null);
+    this.camBase = { pos: new THREE.Vector3(0, 2.3, 5.4), look: new THREE.Vector3(0, 0.8, -1.0) };
+    this.petPos.set(look === 'front' ? -0.4 : -0.2, 0, look === 'front' ? -1.2 : 0.3);
+    this.petTarget.copy(this.petPos);
+  }
+  // おさんぽで歩いている間：景色が手前へ流れ、相棒はその場で跳ねる
+  setStrolling(on) { this.strolling = !!on; }
+  // プレゼントの箱：道の少し先に置く。null で消す
+  async setGift(url) {
+    this.gift.set(url);
+    this.gift.group.position.set(0.85, 0, -0.6);
+  }
+  ball(r, color, x, y, z) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+    m.position.set(x, y, z);
+    this.stage.add(m);
+    return m;
+  }
+
   showShop() {
     if (this.failed) return;
     this.mode = 'shop';
@@ -523,7 +590,9 @@ export class World {
       }
     }
     const to = this.petTarget.clone().sub(this.petPos), dist = to.length();
-    const moving = dist > 0.03;
+    const moving = dist > 0.03 || this.strolling;
+    // おさんぽの景色を流す（手前に来たら奥へ戻す）
+    if (this.strolling && this.movers) for (const m of this.movers.children) { m.position.z += dt * 1.6; if (m.position.z > 4.5) m.position.z -= 22; }
     const pace = this.forcedWalk ? 1 : feel.speed || 0.5;
     if (moving) this.petPos.add(to.multiplyScalar(Math.min(1, (dt * 1.2 * pace * (this.personality.speed || 1)) / dist)));
     else this.forcedWalk = false;
@@ -578,6 +647,7 @@ export class World {
     if (this.dish.group.visible && this.dishWhere === 'table') this.dish.group.position.set(0.15, 0.58, -0.3);
 
     for (const d of this.slots?.values() || []) if (d.card) { this.face(d.card.group); d.card.ground(); }
+    if (this.gift.group.visible) { this.face(this.gift.group); this.gift.ground(); }
     this.pet.ground(); this.guest.ground();
     for (const a of this.actors) a.card.ground();
     this.renderer.render(this.scene, this.camera);
