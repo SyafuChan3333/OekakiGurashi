@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
-import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, SLOT_SIZES, CAFE_LEVELS, PHASES, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING, CAFE_WAIT } from './data.js';
+import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, SLOT_SIZES, CAFE_LEVELS, PHASES, WALKS, WALK_TIME, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING, CAFE_WAIT } from './data.js';
 import { World } from './scene.js';
 import { $, $$, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
@@ -63,7 +63,7 @@ async function init() {
     prefs: () => ({ sound: state.sound, bgmVolume: state.bgmVolume, seVolume: state.seVolume }),
     quiet: () => document.body.classList.contains('editing'), // ミニゲーム・お絵かきの間は BGM を小さく
   });
-  world = new World($('#world'), { onPet: petTouched, onAnchor: placeBubbles });
+  world = new World($('#world'), { onPet: petTouched, onGift: () => { if (page === 'walk' && walk?.stage === 'gift' && !modalOpen()) act('gift'); }, onAnchor: placeBubbles });
   onSay((who, ms) => { if (who === 'pet') world.talk(ms); });
   $('#sleep-btn').innerHTML = icon('moon', 22);
   $('#sleep-btn').addEventListener('click', () => { play('tap'); sleep(); });
@@ -85,12 +85,16 @@ async function init() {
 }
 
 // おでかけ先（設計書 3.7）
-const OUTINGS = { cafe: 'カフェ', shop: 'コンビニ' };
+const OUTINGS = { cafe: 'カフェ', shop: 'コンビニ', walk: 'おさんぽ' };
+// おさんぽの進み具合（設計書 3.13）。stage：front（家の前）→ go（歩く）→ fork（分かれ道）→ back（歩く）→ gift（箱がある）／done（おしまい）
+let walk = null, walkTimer = 0;
+const GIFT = 'assets/pen/gift.svg';
 function go(p) {
   page = p;
   world.setTimeOfDay(state.phase);
   if (p === 'room') { world.showRoom(house(), S.roomDecor(state, house())); setScene('room'); }
   if (p === 'cafe') { world.showCafe(state.cafe.level); setScene('cafe'); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
+  if (p === 'walk') { world.showOutdoor(walk.stage === 'front' ? 'front' : walk.w.look); setScene('walk'); }
   if (p === 'shop') { world.showShop(); world.setGuest(penSrc('companion', SHOP_CLERK)); setScene('shop'); say('guest', 'いらっしゃいませ〜', 2500); }
   if (p === 'house') { houseView = HOUSES.findIndex(h => h.id === state.house); world.showRoom(HOUSES[houseView], S.roomDecor(state, HOUSES[houseView])); }
   if (p !== 'cafe' && p !== 'shop') say('guest', '');
@@ -151,10 +155,14 @@ function renderHUD() {
   // おやすみは、おへやにいるときだけ。おでかけ中は、いまいる場所と「おうちに帰る」（設計書 3.7）
   $('#sleep-btn').hidden = !state.started || page !== 'room';
   $('#place-bar').hidden = !OUTINGS[page];
-  $('#place-name').textContent = OUTINGS[page] || '';
+  $('#place-name').textContent = page === 'walk' && walk.w ? `おさんぽ・${walk.w.name}` : OUTINGS[page] || '';
+  // おさんぽ：家の前では「おへやにもどる」（回数を使わない）。歩いている間と分かれ道では出さない
+  const walking = page === 'walk' && ['go', 'fork', 'back'].includes(walk.stage);
+  $('#go-home').hidden = walking;
+  $('#go-home').textContent = page === 'walk' && walk.stage === 'front' ? 'おへやにもどる' : 'おうちに帰る';
   const st = $('#status');
   if (!state.started) { st.innerHTML = ''; }
-  else if (page === 'room') {
+  else if (page === 'room' || page === 'walk') {
     st.innerHTML = petCard();
     shownFeeling = feelingKey();
   } else if (page === 'cafe') {
@@ -202,6 +210,7 @@ function actionList() {
 }
 function renderActions() {
   if (!state.started) { $('#actions').innerHTML = ''; return; }
+  if (page === 'walk') { $('#next-guest').hidden = true; $('#actions').innerHTML = walkActions(); return; }
   // 「その他」ボタンは作らない。どの場面もボタンは4つまで（5.1）
   const shown = actionList();
   const blocked = !!S.canAct(state);
@@ -244,6 +253,9 @@ async function act(a) {
   if (a === 'touchup') return touchUp();
   if (a === 'bath') { const r = await runMinigame('bath', { petName: state.pet.name, petImage: state.pet.image }); S.applyBath(state, r); if (r.done) { world.happy(); say('pet', r.quality === 'good' ? 'ふわっふわ！ 気持ちよかった〜' : pick(LINES.bath)); } syncPet(); }
   if (a === 'outing') return outingMenu();
+  if (a.startsWith('walk-')) return walkPick(a.slice(5));
+  if (a === 'fork0' || a === 'fork1') return walkChoose(+a.slice(4));
+  if (a === 'gift') return walkOpen();
   if (a === 'chase') return chase();
   if (a === 'restart') { S.startOver(state); await persist(); go('room'); return startFlow(); }
   if (a === 'menu') return cafeMenu();
@@ -453,17 +465,86 @@ function outingMenu() {
   if (!S.canGoOut(state)) { say('pet', '今日はもう遅いから、また明日ね'); return; }
   const item = (id, ic, c, name, note) => `<button class="btn wide outing-btn" data-act="${id}"><span class="ic" style="--c:${c}">${icon(ic, 22)}</span><span><b>${name}</b><small>${note}</small></span></button>`;
   modal(`<h2>おでかけ</h2><p class="note">帰ってくると時間が進むよ</p><div class="list">
+    ${item('walk', 'tree', '#a6d08f', 'おさんぽ', '相棒と外を歩く')}
     ${item('cafe', 'pot', '#e8826a', 'カフェ', 'おしごと。お客さまに料理を出す')}
     ${item('shop', 'cart', '#f1c45a', 'コンビニ', 'おかいもの。ごはんとおもちゃ')}
   </div>`, {
-    onAct: a => { if (!OUTINGS[a]) return; closeModal(); go(a); },
+    onAct: a => {
+      if (!OUTINGS[a]) return;
+      closeModal();
+      if (a === 'walk') return startWalk();
+      go(a);
+    },
   });
 }
 async function goHome() {
+  if (page === 'walk' && walk.stage === 'front') { walk = null; go('room'); return; } // 家の前から戻るだけなら、おでかけの回数は使わない
+  if (page === 'walk') S.walkDone(state, walk.w);
+  clearTimeout(walkTimer); world.setStrolling(false); walk = null;
   S.comeHome(state);
   go('room');
   say('pet', S.canGoOut(state) ? 'ただいま' : 'ただいま。今日はたくさんおでかけしたね', 2500);
   await persist();
+}
+
+// ---- おさんぽ（設計書 3.13） ----
+// 家の前で立ち止まって、行き先を選ぶ
+function startWalk() {
+  walk = { stage: 'front' };
+  go('walk');
+  say('pet', '今日はどこに行こうか', 0);
+}
+// 下のボタン：家の前は行き先の3つ、分かれ道は2択（ヒントつき）、歩いている間は進み具合、箱があれば「あけてみる」
+function walkActions() {
+  const w = walk;
+  if (w.stage === 'front') return `<div class="walk-pick">${WALKS.map(x => `<button class="act walk-btn" data-a="walk-${x.id}"><span class="ic" style="--c:${WALK_LOOK[x.id][1]}">${icon(WALK_LOOK[x.id][0], 22)}</span><b>${x.name}</b></button>`).join('')}</div>`;
+  if (w.stage === 'fork') return `<div class="walk-fork">${w.fork.map((c, i) => `<button class="act walk-btn" data-a="fork${i}"><b>${esc(c.name)}</b><small>${esc(c.hint)}</small></button>`).join('')}</div>`;
+  if (w.stage === 'go' || w.stage === 'back') {
+    const [from, to, sec] = w.stage === 'go' ? [0, 60, WALK_TIME.toFork] : [60, 100, WALK_TIME.afterFork];
+    return `<div class="walk-bar card"><span>おさんぽ中</span><i><b style="--from:${from}%;--to:${to}%;--sec:${sec}s"></b></i></div>`;
+  }
+  // 箱は 3D の中でタップしてあける（下のボタンでもあけられる）
+  if (w.stage === 'gift') return `<button class="walk-bar card walk-gift" data-a="gift">箱をタップして、あけてみよう</button>`;
+  return '';
+}
+const WALK_LOOK = { park: ['tree', '#a6d08f'], river: ['wave', '#8fc6dd'], street: ['street', '#f1c45a'] };
+const walkAfter = (sec, fn) => { clearTimeout(walkTimer); walkTimer = setTimeout(() => { if (page === 'walk' && walk) fn(); }, sec * 1000); };
+function walkPick(id) {
+  walk = { stage: 'go', w: S.walkById(id) };
+  go('walk');
+  world.setStrolling(true);
+  say('pet', pick(['いってきまーす', 'いい天気だね', 'たのしみ！']), 2500);
+  walkAfter(WALK_TIME.toFork, () => {
+    walk.stage = 'fork'; walk.fork = S.walkFork(walk.w);
+    world.setStrolling(false);
+    say('pet', 'どっちに行く？', 0);
+    renderHUD();
+  });
+}
+// 選んだ道で、見つかるか試す（見つかった物は、ここでバッグに入る）
+async function walkChoose(i) {
+  walk.found = S.walkTry(state, walk.w, walk.fork[i]);
+  walk.stage = 'back';
+  say('pet', '');
+  world.setStrolling(true);
+  renderHUD();
+  await persist();
+  walkAfter(WALK_TIME.afterFork, () => {
+    world.setStrolling(false);
+    if (walk.found) { walk.stage = 'gift'; world.setGift(GIFT); say('pet', 'なにか落ちてる！', 0); }
+    else { walk.stage = 'done'; say('pet', 'たのしかったね', 0); }
+    renderHUD();
+  });
+}
+function walkOpen() {
+  const it = walk.found;
+  world.setGift(null); world.happy(); play('happy');
+  walk.stage = 'done';
+  say('pet', '');
+  renderHUD();
+  modal(`<h2>${esc(it.name)}を見つけた</h2><div class="found"><img src="${it.image}" alt="" draggable="false"></div><p class="note">バッグに入れたよ。${it.kind === 'toy' ? 'おうちで遊べる' : 'おうちで食べられる'}</p><button class="btn primary wide" data-act="home">おうちに帰る</button>`, {
+    onAct: a => { closeModal(); if (a === 'home') goHome(); },
+  });
 }
 
 function sleep() {

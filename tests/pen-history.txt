@@ -60,3 +60,4 @@ vt-rotan-smileTalk.png
 decor-cactus.svg
 decor-plant.svg
 decor-vase.svg
+gift.svg

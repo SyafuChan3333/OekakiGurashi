@@ -242,6 +242,27 @@ try {
   check(r, '4日目からは、魔法のペンの子に手直しも描き直しも出ない', !(await page.locator('[data-act="touchup"], [data-act="redraw"]').count()) && (await page.textContent('.sheet')).includes('手直しできません'));
   await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
 
+  // おさんぽ（設計書 3.13）：家の前で行き先 → 歩く → 分かれ道（ヒントつきの2択）→ 箱があればあける → 帰ると昼
+  await goOut('walk');
+  check(r, 'おさんぽは、家の前で行き先を3つから選ぶ（戻るのは「おへやにもどる」）', await page.locator('[data-a^="walk-"]').count() === 3 && (await page.textContent('#go-home')) === 'おへやにもどる');
+  await page.click('[data-a="walk-park"]');
+  check(r, '歩いている間は「おうちに帰る」を出さない', await page.locator('#go-home', { hasText: 'おうちに帰る' }).isHidden());
+  await page.waitForSelector('[data-a="fork1"]', { timeout: 15000 }); // 待つ：歩き終えて、分かれ道の2択が出る（6秒歩く）
+  const hints = await page.locator('.walk-fork small').allTextContents();
+  check(r, '分かれ道の2択には、それぞれ違うヒントが出る', hints.length === 2 && hints[0] !== hints[1] && hints.every(h => h), hints.join(' / '));
+  await page.click('[data-a="fork0"]');
+  await page.waitForSelector('[data-a="gift"], #go-home:not([hidden])', { timeout: 15000 }); // 待つ：歩き終えて、箱が出るか、「おうちに帰る」が出る（4秒歩く）
+  if (await page.locator('[data-a="gift"]').count()) {
+    await page.click('[data-a="gift"]'); await waitForModalSelector('[data-act="home"]'); // 待つ：見つけた物のポップアップが開く
+    check(r, '箱をあけると、見つけた物とバッグに入れたことが出る', (await page.textContent('.sheet')).includes('バッグに入れたよ'));
+    await page.click('[data-act="home"]');
+  } else {
+    check(r, '見つからなかったときは、相棒が「たのしかったね」と言う', (await page.textContent('#bubble-pet')).includes('たのしかったね'));
+    await page.click('#go-home');
+  }
+  await page.waitForSelector('#place-bar', { state: 'hidden' }); // 待つ：おへやに戻る
+  check(r, 'おさんぽから帰ると、昼になる', (await page.textContent('#day')).endsWith('・昼'));
+
   // 気持ち：よごれるとしょんぼり、理由のアイコンが出る（設計書 3.8）
   await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
   await page.click('details.debug summary'); await page.click('[data-act="dbg-dirty"]'); await page.locator('#pet-card .feel', { hasText: /^しょんぼり$/ }).waitFor(); // 待つ：1秒ごとの時計が進み、気持ちが「しょんぼり」に変わって画面に出る

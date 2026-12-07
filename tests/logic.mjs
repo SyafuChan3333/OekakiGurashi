@@ -22,6 +22,23 @@ check('放っておくと出来事が起きる', events.length > 0, events.join(
   const day = d.day; S.nextDay(d); check('おやすみで次の日の朝', d.day === day + 1 && S.phaseName(d) === '朝');
   check('古いセーブには時間帯がない → 朝にする', S.upgrade({ ...S.newState(), phase: undefined }).phase === 0); }
 
+// おさんぽ（設計書 3.13）：分かれ道の2択は別々に段を引く。選んだ道の確率で見つかり、中身はコンビニの商品
+{ const d = S.newState(); S.createPet(d, { name: 'w', personality: 'playful', image: 'x', self: true });
+  const park = S.walkById('park'), seq = v => () => v; // いつも同じ値を返す乱数
+  const fork = S.walkFork(park, seq(0));
+  check('分かれ道は2択で、どちらにも見つかる確率とヒントがある', fork.length === 2 && fork.every(c => c.chance > 0 && c.hint), fork.map(c => `${c.name}:${c.chance}`).join(' '));
+  check('同じ段でも、2つのヒントは同じことばにならない', fork[0].hint !== fork[1].hint);
+  check('確率より大きい値が出たら、見つからない', S.walkTry(d, park, { chance: 0.5 }, seq(0.6)) === null);
+  const before = JSON.stringify(d.bag);
+  const it = S.walkTry(d, park, { chance: 0.9 }, seq(0));
+  check('見つかったら、コンビニの商品がバッグに入る', it && S.shopItems(d).some(x => x.id === it.id) && d.bag[it.id] >= 1 && JSON.stringify(d.bag) !== before, it?.name);
+  for (const x of S.shopItems(d).filter(x => x.kind === 'toy')) d.bag[x.id] = 1;
+  const it2 = S.walkTry(d, park, { chance: 0.9 }, seq(0));
+  check('おもちゃを全部持っていたら、ごはんが見つかる', it2?.kind === 'food');
+  d.care.lonely = 100; const dirt = d.care.dirty;
+  S.walkDone(d, S.walkById('river'));
+  check('おさんぽから帰ると、さみしさは 0、汚れはたまる（川べりは多め）', d.care.lonely === 0 && d.care.dirty - dirt === S.walkById('river').dirt && S.walkById('river').dirt > S.walkById('street').dirt); }
+
 // 逃げた子を連れ戻す
 const t = S.newState(); S.createPet(t, { name: 'b', personality: 'playful', image: 'x', self: false });
 t.care.status = 'escaped'; S.bringBack(t);
