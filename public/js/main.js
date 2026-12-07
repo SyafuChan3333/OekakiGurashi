@@ -105,7 +105,7 @@ function go(p) {
 
 // 3Dの相棒に、いまの気持ち（記号・動き・表情の差分）を伝える（3.8）
 function showFeeling() {
-  const f = state.started ? S.feeling(state) : null;
+  const f = state.started ? feelNow() : null;
   world.setFeeling(f);
   const { still, talk } = S.petFaces(state, f);
   world.setFaces(still, talk);
@@ -140,9 +140,11 @@ function syncCafe() {
 // ---- HUD ----
 // ステータス欄の相棒：数値のバーではなく、気持ちのことばで見せる。しょんぼりのときだけ理由のアイコン（設計書 3.8）
 const AWAY = { escaped: '外に出ている', gone: 'お別れした' };
-const feelingKey = () => `${S.feeling(state)}|${S.needs(state).join()}|${state.care.status}`;
+// いまの気持ち。おでかけ中は、しょんぼり・すねているを見せない（store.js の feeling）
+const feelNow = () => S.feeling(state, Date.now(), { out: !!OUTINGS[page] });
+const feelingKey = () => `${feelNow()}|${S.needs(state).join()}|${state.care.status}`;
 function petCard() {
-  const f = S.feeling(state), why = f === 'down' ? S.needs(state) : [];
+  const f = feelNow(), why = f === 'down' ? S.needs(state) : [];
   const word = f ? FEELINGS[f].name : AWAY[state.care.status] || '';
   const chips = why.map(k => `<span class="need" title="${NEEDS[k].name}">${icon(NEEDS[k].icon, 16)}<small>${NEEDS[k].name}</small></span>`).join('');
   return `<button class="card pet-card" id="pet-card" data-feeling="${f || 'away'}" aria-label="${esc(state.pet.name)}のメニュー"><img src="${state.pet.image}" alt="" draggable="false"><div><b>${esc(state.pet.name)}</b><span class="feel">${word}</span>${chips ? `<div class="needs">${chips}</div>` : ''}</div></button>`;
@@ -870,7 +872,7 @@ function loop() {
   if (ev === 'cafe-wait' && page === 'cafe') waitTooLong();
   if (!ev && Math.random() < 0.04 && page === 'room' && state.stats.hunger < 30) say('pet', LINES.hungry);
   if (ev || state.care.status === 'sick') renderHUD();
-  else if (page === 'room' && feelingKey() !== shownFeeling) renderHUD();
+  else if ((page === 'room' || page === 'walk') && feelingKey() !== shownFeeling) renderHUD();
   else showFeeling();
   if (++saveTick % 10 === 0) persist();
 }

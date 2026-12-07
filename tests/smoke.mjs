@@ -243,7 +243,11 @@ try {
   await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
 
   // おさんぽ（設計書 3.13）：家の前で行き先 → 歩く → 分かれ道（ヒントつきの2択）→ 箱があればあける → 帰ると昼
+  // おでかけ中は、しょんぼりを見せない：さみしい状態にして、おへやではしょんぼり → おさんぽの家の前では「ふつう」
+  await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-lonely"]'); await page.locator('#pet-card .feel', { hasText: 'しょんぼり' }).waitFor(); // 待つ：さみしい状態になり、ステータス欄がしょんぼりになる
   await goOut('walk');
+  check(r, 'おでかけ中は、さみしくても「しょんぼり」を見せない', (await page.textContent('#pet-card .feel')) === 'ふつう');
   check(r, 'おさんぽは、家の前で行き先を3つから選ぶ（戻るのは「おへやにもどる」）', await page.locator('[data-a^="walk-"]').count() === 3 && (await page.textContent('#go-home')) === 'おへやにもどる');
   await page.click('[data-a="walk-park"]');
   check(r, '歩いている間は「おうちに帰る」を出さない', await page.locator('#go-home', { hasText: 'おうちに帰る' }).isHidden());

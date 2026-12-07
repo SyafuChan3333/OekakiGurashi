@@ -138,6 +138,7 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, S.shopItems(mf).length === S.S
   check('ふつうモードでは、よごれ・さみしさもしょんぼりの理由', S.needs(f).join() === 'hunger,dirty,lonely');
   f.mode = 'harahara';
   check('ハラハラモードのさみしさは「すねる」', S.feeling(f) === 'sulky' && !S.needs(f).includes('lonely'));
+  check('おでかけ中は、すねている・しょんぼりを見せず「ふつう」', S.feeling(f, Date.now(), { out: true }) === 'normal' && S.feeling(f) === 'sulky');
   S.pet(f);
   check('なでると「うれしい」', S.feeling(f) === 'happy');
   check(`「うれしい」は${D.FEELING.happySec}秒で終わる`, S.feeling(f, Date.now() + D.FEELING.happySec * 1000 + 1) === 'down');
