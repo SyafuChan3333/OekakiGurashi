@@ -1,5 +1,5 @@
 // ゲームの状態とルール。画面描画からは切り離す（6章）。
-import { PEN, STARTER_DISHES, GUESTS, HOUSES, SLOT_SIZES, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
+import { PEN, STARTER_DISHES, GUESTS, HOUSES, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
 
 const KEY = 'oekaki-kurashi-v2';
 export const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
@@ -9,6 +9,7 @@ export function newState() {
     v: 1,
     started: false,
     day: 1,
+    phase: 0,             // いまの時間帯（PHASES の番号。0＝朝）。おでかけから帰ると進む（設計書 3.7）
     coins: 350,
     mode: 'normal',       // 'normal' | 'harahara'
     modeNext: 'normal',   // 次の日から反映
@@ -109,6 +110,7 @@ export const valid = s => !!s && s.v === 1 && typeof s.day === 'number' && s.caf
 // 正式リリースまでの仮の補正。本来はセーブの移行（マイグレーション）にあたるので、正式リリースのときに、
 // 版ごとの「移行の段」{ from, to, run } の一覧に置き換える（設計書 6章）。ここに足す処理も、そのとき整理する
 export function upgrade(s) {
+  s.phase ??= 0;
   // 以前のセーブは、はじめからある商品もセーブに写していた → 外す（はじめからある商品は SHOP_START から読む）
   s.shop = (s.shop ?? []).filter(x => !SHOP_START.some(b => b.id === x.id));
   // 以前のセーブは、飾っていたポスターの絵そのものを poster に持っていた → 一覧の1枚目に移して飾る（設計書 3.9）
@@ -247,8 +249,18 @@ export function applyBath(s, result) {
   cheer(s);
 }
 
+// ---- 1日の区切りとおでかけ（設計書 3.7） ----
+export const phaseName = s => PHASES[s.phase];
+// おでかけできるか（朝と昼だけ。夕方はできない）
+export const canGoOut = s => s.phase < OUTINGS_PER_DAY;
+// まだ一度もおでかけしていないか（おやすみのひとことを変える）
+export const notOutYet = s => s.phase === 0;
+// おでかけから帰る：時間帯が1つ進む
+export function comeHome(s) { s.phase = Math.min(s.phase + 1, PHASES.length - 1); }
+
 export function nextDay(s) {
   s.day++;
+  s.phase = 0;
   s.stats.hunger = clamp(s.stats.hunger - 15);
   s.stats.mood = clamp(s.stats.mood - 8);
   s.mode = s.modeNext;
@@ -287,7 +299,7 @@ function farewell(s) {
 }
 // 新しい相棒を迎え直す。おうちと、その中の飾り（設計書 3.12）、お店、思い出などはそのまま残す
 export function startOver(s) {
-  const keep = { shop: s.shop, bag: s.bag, coins: s.coins, house: s.house, owned: s.owned, decor: s.decor, placed: s.placed, cafe: s.cafe, memories: s.memories, served: s.served, sound: s.sound, bgmVolume: s.bgmVolume, seVolume: s.seVolume, day: s.day };
+  const keep = { shop: s.shop, bag: s.bag, coins: s.coins, house: s.house, owned: s.owned, decor: s.decor, placed: s.placed, cafe: s.cafe, memories: s.memories, served: s.served, sound: s.sound, bgmVolume: s.bgmVolume, seVolume: s.seVolume, day: s.day, phase: s.phase };
   Object.assign(s, newState(), keep);
 }
 

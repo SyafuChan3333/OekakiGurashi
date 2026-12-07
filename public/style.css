@@ -45,15 +45,24 @@ img { -webkit-user-drag: none; }
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
 }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.chip, .round, #places, .card, .act, .btn, .bubble, #alert {
+.chip, .round, .card, .act, .btn, .bubble, #alert, .moon-btn {
   background: var(--paper); border: 2.5px solid var(--ink); box-shadow: 2px 3px 0 var(--ink);
 }
 .chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 12px; padding: 6px 12px; font-weight: 700; font-size: 15px; }
 .chip.warn { background: #f7d3c5; }
 .coin { width: 16px; height: 16px; border-radius: 50%; background: var(--gold); border: 2px solid var(--ink); display: inline-block; }
-#places { display: flex; gap: 3px; padding: 3px; border-radius: 14px; }
-#places button { border: 0; background: none; border-radius: 10px; padding: 9px 18px; font-weight: 700; font-size: 15px; min-height: 44px; }
-#places button[aria-current="page"] { background: var(--ink); color: var(--paper); }
+/* おでかけ中だけ：いまいる場所と「おうちに帰る」（設計書 3.7） */
+#place-bar { display: flex; align-items: center; gap: 10px; }
+#place-bar #place-name { background: var(--ink); color: var(--paper); padding: 9px 16px; }
+#place-bar .btn { margin-left: auto; min-height: 44px; }
+/* おやすみ：日数の右の丸いボタン（夜空の色。おへやにいるときだけ） */
+.moon-btn { width: 40px; height: 40px; border-radius: 50%; background: #3f4a6b; color: #f1c45a; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.moon-btn svg { fill: #f1c45a; stroke: #f1c45a; }
+/* おでかけを選ぶ */
+.outing-btn { display: flex; align-items: center; gap: 12px; text-align: left; }
+.outing-btn .ic { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--c); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; }
+.outing-btn b { display: block; font-weight: 400; font-size: 17px; }
+.outing-btn small { color: var(--sub); }
 .round { justify-self: end; width: 46px; height: 46px; border-radius: 13px; display: flex; align-items: center; justify-content: center; }
 
 #status { align-self: flex-start; max-width: 100%; }
@@ -205,8 +214,7 @@ body.night #world { filter: brightness(.35); transition: filter .5s; }
   .hud-top { grid-template-columns: 1fr auto; grid-template-areas: 'chips set' 'nav nav'; row-gap: 10px; }
   .chips { grid-area: chips; }
   .round { grid-area: set; }
-  #places { grid-area: nav; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  #places button { padding: 9px 0; }
+  #place-bar { grid-area: nav; }
   .pet-card img { width: 38px; height: 38px; }
   #actions { left: var(--edge); right: var(--edge); transform: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .act { width: auto; height: 72px; font-size: 12px; }

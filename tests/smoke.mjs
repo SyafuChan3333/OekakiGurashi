@@ -11,6 +11,15 @@ const r = [];
 const wait = ms => page.waitForTimeout(ms);
 const waitForModalSelector = sel => page.waitForSelector(`#modal-root:not([hidden]) ${sel}`);
 const waitForModalClosed = () => page.waitForSelector('#modal-root', { state: 'hidden' });
+// おでかけ（設計書 3.7）：おへやの「おでかけ」→ 行き先を選ぶ。おうちに帰ると時間帯が進む
+const goOut = async place => {
+  await page.click('[data-a="outing"]'); await waitForModalSelector(`[data-act="${place}"]`); // 待つ：おでかけのポップアップが開く
+  await page.click(`[data-act="${place}"]`); await page.waitForSelector('#place-bar:not([hidden])'); // 待つ：おでかけ先に移り、「おうちに帰る」が出る
+};
+const goHome = async () => {
+  if (await page.locator('#place-bar:not([hidden])').count()) await page.click('#go-home');
+  await page.waitForSelector('#place-bar', { state: 'hidden' }); // 待つ：おへやに戻り、「おうちに帰る」が消える
+};
 // コインの残高：表示は 1,234 のようにカンマ区切りなので、数として読むときは必ずこれを通す
 const parseCoinAmount = selfContained(coinStr => Number(coinStr.replace(/,/g, '')));
 const readCoins = async () => parseCoinAmount(await page.textContent('#coins'));
@@ -65,7 +74,10 @@ try {
   await page.click('[data-mg="quit"]');
 
   // カフェ：最初のお客さまは甘いもの。魔法のペンで新しく描いて、作って（飾る）、出す
-  await page.click('[data-page="cafe"]'); await wait(500); // 待つ：カフェへの切り替え（3Dの場所を作り直し、お客さまが並ぶ）（暫定：秒数）
+  check(r, '朝は、日数の横に「朝」と出て、おやすみのボタンがある', (await page.textContent('#day')).endsWith('・朝') && await page.locator('#sleep-btn:not([hidden])').count());
+  check(r, 'おへやに場所の切り替えのタブはない（おでかけから行く）', !(await page.locator('[data-page]').count()) && await page.locator('[data-a="outing"]').count());
+  await goOut('cafe'); await wait(500); // 待つ：カフェの3Dを作り直し、お客さまが並ぶ（暫定：秒数）
+  check(r, 'おでかけ中は、おやすみのボタンが出ない', !(await page.locator('#sleep-btn:not([hidden])').count()));
   check(r, 'カフェの奥の席に、待っているお客さまと頼みたい種類の吹き出し（小さな店は1人）', (await page.getAttribute('#world', 'data-waiting')) === '1');
   await page.click('[data-a="menu"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：メニューのポップアップが開く
   await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
@@ -100,7 +112,12 @@ try {
   check(r, '少ししたら、注文のセリフに戻る', true);
 
   // コンビニ
-  await page.click('[data-page="shop"]'); await wait(400); // 待つ：コンビニへの切り替え（暫定：秒数）
+  await goHome();
+  check(r, 'カフェから帰ると、昼になる', (await page.textContent('#day')).endsWith('・昼'));
+  await page.click('#sleep-btn'); await waitForModalSelector('[data-act="ok"]'); // 待つ：おやすみの確かめが開く
+  check(r, '昼におやすみを押すと、まだおでかけできることを言う', (await page.textContent('.sheet h2')).includes('まだおでかけできる'));
+  await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
+  await goOut('shop'); await wait(400); // 待つ：コンビニの3Dを作り直す（暫定：秒数）
   await page.click('[data-a="buy"]'); await waitForModalSelector('[data-act="buy"]'); // 待つ：買うポップアップが開く
   check(r, 'コンビニで商品が並ぶ', await page.locator('[data-act="buy"]').count() > 0);
   await page.click('.sheet-close');
@@ -128,7 +145,10 @@ try {
   await page.click('.sheet-close');
 
   // 見本を見せる：ポスターを、紙に描いた絵の写真から描いてもらう（設計書 2.5）
-  await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
+  await goHome();
+  check(r, 'コンビニから帰ると、夕方になる', (await page.textContent('#day')).endsWith('・夕方'));
+  await page.click('[data-a="outing"]'); await page.locator('#bubble-pet', { hasText: 'また明日' }).waitFor(); // 待つ：相棒が「また明日ね」と言う
+  check(r, '夕方はおでかけできず、相棒が「また明日ね」と言う', !(await page.locator('#modal-root:not([hidden])').count()));
   await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="wall1"]'); // 待つ：お部屋（模様替え）のポップアップが開く
   await page.click('[data-act="slot"][data-id="wall1"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ポスターの一覧が開く
   await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
@@ -148,7 +168,7 @@ try {
   check(r, '見本から描いた絵は、魔法のペンの絵として扱う', !(await page.textContent('#bubble-pet')).includes('きみの絵'));
 
   // スケッチブック：自分で描いたポスターは保存できる。魔法のペンの相棒は保存できない（設計書 2.6・2.7）
-  await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
+  await goHome(); // おへやにいるまま（念のため）
   await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="wall1"]'); // 待つ：お部屋（模様替え）のポップアップが開く
   await page.click('[data-act="slot"][data-id="wall1"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ポスターの一覧が開く
   await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="self"]'); // 待つ：描き方を選ぶポップアップが開く
@@ -205,7 +225,7 @@ try {
   await page.screenshot({ path: OUT + 'smoke-decor.png' });
 
   // 魔法のペンの子：はじめの3日間は描き直せる。描き上がりに「自分で描き直す」はない。4日目からは手直しも出ない（設計書 2.7）
-  await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
+  await goHome(); // おへやにいるまま（念のため）
   await page.click('#pet-card'); await waitForModalSelector('dl.confirm'); // 待つ：相棒のメニューが開く
   check(r, 'はじめの3日間は「描き直す」が出る', await page.locator('[data-act="redraw"]').count());
   await page.click('[data-act="redraw"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
@@ -245,7 +265,7 @@ try {
   check(r, '「お別れの直前にする」で、残りが数秒になる', left > 0 && left <= 5, `あと${left}秒`);
 
   // 開発用：逃げた状態 → 迎えに行く → やめる
-  await page.click('[data-page="room"]'); await wait(300); // 待つ：おへやへの切り替え（暫定：秒数）
+  await goHome(); // おへやにいるまま（念のため）
   await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
   await page.click('details.debug summary'); await page.click('[data-act="dbg-escape"]'); await page.waitForSelector('#alert:not([hidden])'); // 待つ：逃げた状態になり、知らせが出る
   check(r, '逃げると知らせが出る', await page.locator('#alert:not([hidden])').count());

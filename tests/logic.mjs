@@ -13,6 +13,15 @@ check('ハラハラは次の日から', s.mode === 'harahara', `倍率 ${S.gainR
 let events = []; for (let i = 0; i < 1200; i++) { const e = S.tick(s, 1); if (e) events.push(e); }
 check('放っておくと出来事が起きる', events.length > 0, events.join(' → '));
 
+// 1日の区切りとおでかけ（設計書 3.7）：朝・昼はおでかけでき、帰るたびに時間帯が進む。夕方はできない。おやすみで朝に戻る
+{ const d = S.newState();
+  check('はじめは朝で、まだおでかけしていない', S.phaseName(d) === '朝' && S.canGoOut(d) && S.notOutYet(d));
+  S.comeHome(d); check('おでかけから帰ると昼。まだおでかけできる', S.phaseName(d) === '昼' && S.canGoOut(d) && !S.notOutYet(d));
+  S.comeHome(d); check('2回帰ると夕方。もうおでかけできない', S.phaseName(d) === '夕方' && !S.canGoOut(d));
+  S.comeHome(d); check('夕方より先には進まない', S.phaseName(d) === '夕方');
+  const day = d.day; S.nextDay(d); check('おやすみで次の日の朝', d.day === day + 1 && S.phaseName(d) === '朝');
+  check('古いセーブには時間帯がない → 朝にする', S.upgrade({ ...S.newState(), phase: undefined }).phase === 0); }
+
 // 逃げた子を連れ戻す
 const t = S.newState(); S.createPet(t, { name: 'b', personality: 'playful', image: 'x', self: false });
 t.care.status = 'escaped'; S.bringBack(t);
