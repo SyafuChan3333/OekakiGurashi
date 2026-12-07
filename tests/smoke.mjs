@@ -55,7 +55,7 @@ try {
   await page.click('[data-act="go"]'); await page.waitForSelector('#pet-card');
   check(r, '相棒を迎えると、ステータス欄が出る', await page.locator('#pet-card').count());
   check(r, '相棒が話している間は、3Dの相棒が口パク（揺れ）する', (await page.getAttribute('#world', 'data-talking')) === '1');
-  check(r, 'タップのあと、おへやの BGM を読み込む', await page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('hinatabokko.mp3'))));
+  check(r, 'タップのあと、おへやの BGM を読み込む', await page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('nohohonkissa.mp3'))));
   check(r, 'ステータス欄は数値のバーではなく、気持ちのことば', !(await page.locator('#pet-card .bar').count()) && ['ごきげん', 'ふつう'].includes(await page.textContent('#pet-card .feel')));
   await page.screenshot({ path: OUT + 'smoke-room.png' });
 
