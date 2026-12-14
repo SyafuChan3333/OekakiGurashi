@@ -107,6 +107,8 @@ export function openEditor({ title, base = null, layers = null }) {
         <div class="ed-tabs" role="tablist">
           <button class="ed-tab on" role="tab" aria-selected="true" data-ed="mode-draw">${icon('pen', 18)}描く</button>
           <button class="ed-tab" role="tab" aria-selected="false" data-ed="mode-paint">${icon('bucket', 18)}塗る</button>
+          <button class="ed-dim" data-ed="dim" aria-pressed="false">${icon('eye', 16)}うすく</button>
+          <button class="ed-mirror" data-ed="mirror" aria-pressed="false" aria-label="左右対称">${icon('mirror', 20)}</button>
         </div>
         <div class="ed-stack"><canvas width="512" height="512" class="ed-canvas ed-color"></canvas><canvas width="512" height="512" class="ed-canvas ed-line"></canvas><p class="ed-hint" hidden>塗る：線の下に色がつくよ</p></div>
       </div></div>
@@ -125,6 +127,10 @@ export function openEditor({ title, base = null, layers = null }) {
     const ctxs = { line: cvs.line.getContext('2d'), color: cvs.color.getContext('2d') };
     let mode = 'line'; // いま描いている層（line＝描く、color＝塗る）
     let tool = 'pen'; // pen（指でなぞる）／fill（囲んだところを塗る。いつも塗るの層）
+    let mirror = false; // 左右対称：片側に描くと、真ん中の線で折り返した反対側にも描く（描く・塗るのどちらでも）
+    const stack = root.querySelector('.ed-stack');
+    // うすく：描くのときだけ。下の色の層を見た目だけうすくする（トレース用。保存する絵には影響しない）
+    const setDim = on => { stack.classList.toggle('dim', on); root.querySelector('[data-ed="dim"]').setAttribute('aria-pressed', on); };
     let color = COLORS[0], size = SIZES[1], erase = false, history = [];
     // ひとつ戻す：変えた層だけを覚える（最初に戻すは2枚とも）
     const snapshot = (which = [mode]) => {
@@ -155,6 +161,8 @@ export function openEditor({ title, base = null, layers = null }) {
       mode = m;
       // 塗りつぶしは塗るの層だけ：描くのときは押せなくし、選んでいたらペンに戻す（選ぶと層が変わる、という驚きを避ける）
       root.querySelector('[data-ed="tool-fill"]').disabled = m === 'line';
+      root.querySelector('[data-ed="dim"]').hidden = m !== 'line';
+      if (m !== 'line') setDim(false); // 塗るに切り替えたら、うすくは自動でふつうに戻す
       if (m === 'line' && tool === 'fill') setTool('pen');
       paper.classList.toggle('mode-draw', m === 'line'); paper.classList.toggle('mode-paint', m === 'color');
       root.querySelectorAll('.ed-tab').forEach(t => { const on = t.dataset.ed === (m === 'line' ? 'mode-draw' : 'mode-paint'); t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
@@ -172,11 +180,18 @@ export function openEditor({ title, base = null, layers = null }) {
       const ctx = ctxs[mode];
       ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
       ctx.strokeStyle = color; ctx.lineWidth = size * (erase ? 1.6 : 1); ctx.lineCap = ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y);
+      if (mirror) { ctx.moveTo(512 - px, py); ctx.lineTo(512 - x, y); }
+      ctx.stroke();
     };
     onDrag(top, {
       start: e => {
-        if (tool === 'fill') { last = null; snapshot(['color']); fillAt(pos(e)); return; }
+        if (tool === 'fill') {
+          last = null; snapshot(['color']);
+          const p = pos(e); fillAt(p);
+          if (mirror) fillAt([512 - p[0], p[1]]); // 左右対称なら、反対側も塗る（同じところなら塗り直すだけ）
+          return;
+        }
         snapshot(); last = pos(e); dot(last, last);
       },
       move: e => { if (!last) return; const p = pos(e); dot(p, last); last = p; },
@@ -210,6 +225,8 @@ export function openEditor({ title, base = null, layers = null }) {
       if (a === 'eraser') { erase = true; root.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b)); }
       if (a === 'tool-pen') setTool('pen');
       if (a === 'tool-fill' && mode === 'color') setTool('fill');
+      if (a === 'dim') setDim(!stack.classList.contains('dim'));
+      if (a === 'mirror') { mirror = !mirror; stack.classList.toggle('mirror', mirror); b.setAttribute('aria-pressed', mirror); }
       if (a === 'undo' && history.length) for (const [k, d] of Object.entries(history.pop())) ctxs[k].putImageData(d, 0, 0);
       if (a === 'clear') { snapshot(['line', 'color']); reset(); }
       if (a === 'cancel') finish(null);

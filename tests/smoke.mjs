@@ -189,6 +189,21 @@ try {
     await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.6); await page.mouse.down();
     for (let k = 1; k <= 6; k++) await page.mouse.move(b.x + b.width * (0.5 + k * 0.03), b.y + b.height * 0.6);
     await page.mouse.up(); }
+  // 左右対称・うすく（設計書 3.16）：対称にして左側に描くと、右側にも描かれる。うすくは描くのときだけ出る
+  await page.click('[data-ed="mode-draw"]');
+  check(r, '「うすく」は描くのときだけ出る', await page.locator('[data-ed="dim"]:not([hidden])').count());
+  await page.click('[data-ed="dim"]');
+  check(r, '「うすく」を押すと、下の色の層がうすくなる', await page.locator('.ed-stack.dim').count());
+  await page.click('[data-ed="mode-paint"]');
+  check(r, '塗るに切り替えると「うすく」は消えて、ふつうに戻る', !(await page.locator('.ed-stack.dim').count()) && await page.locator('[data-ed="dim"][hidden]').count());
+  await page.click('[data-ed="mode-draw"]'); await page.click('[data-ed="mirror"]');
+  { const b = await page.locator('.ed-line').boundingBox();
+    await page.mouse.move(b.x + b.width * 0.1, b.y + b.height * 0.85); await page.mouse.down();
+    for (let k = 1; k <= 6; k++) await page.mouse.move(b.x + b.width * (0.1 + k * 0.03), b.y + b.height * 0.85);
+    await page.mouse.up(); }
+  { const right = await page.evaluate(() => { const d = document.querySelector('.ed-line').getContext('2d').getImageData(512 - 160, 420, 120, 20).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 10; return n; });
+    check(r, '左右対称にして左に描くと、右側にも同じ線が描かれる', right > 100, `右側 ${right} 点`); }
+  await page.click('[data-ed="mirror"]');
   // 塗りつぶし（設計書 3.16）：描くで四角を描き、塗りつぶしで中を押すと、中だけ塗るの層に塗られる（自動で「塗る」になる）
   await page.click('[data-ed="mode-draw"]');
   { const b = await page.locator('.ed-line').boundingBox(), at = (x, y) => [b.x + b.width * x, b.y + b.height * y];
