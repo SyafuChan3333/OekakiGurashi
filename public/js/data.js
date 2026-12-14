@@ -46,11 +46,11 @@ export const HOUSES = [
     { id: 'medium1', size: 'medium', name: 'たたみの隅', pos: [1.3, 0, -1.7] },
   ] },
   { id: 'atelier', name: 'アトリエ', price: 1200, size: 7.5, wall: '#e9eee6', floor: '#d8c4a2', accent: '#9fb6a5', slots: [
-    { id: 'wall1', size: 'wall', name: '壁', pos: [1.2, 2.05, backWall(7.5)] },
-    { id: 'small1', size: 'small', name: '作業机の上', pos: [0.8, 0.78, -3.25] },
-    { id: 'small2', size: 'small', name: '窓辺', pos: [-0.8, 0.98, -3.55] },
-    { id: 'medium1', size: 'medium', name: 'イーゼルの横', pos: [0.25, 0, -1.7] },
-    { id: 'large1', size: 'large', name: '窓のそば', pos: [-1.9, 0, -2.75] },
+    { id: 'wall1', size: 'wall', name: '壁', pos: [1.25, 2.05, backWall(7.5)] },
+    { id: 'small1', size: 'small', name: '作業机の上', pos: [0.65, 0.78, -3.05] },
+    { id: 'small2', size: 'small', name: '窓辺', pos: [-0.55, 0.98, -3.55] },
+    { id: 'medium1', size: 'medium', name: 'イーゼルの横', pos: [-0.2, 0, -1.75] },
+    { id: 'large1', size: 'large', name: '窓のそば', pos: [-2.05, 0, -3.05] },
   ] },
   { id: 'loft', name: '屋根裏のロフト', price: 2400, size: 8.5, wall: '#d9d5e6', floor: '#c8a882', accent: '#8f8fb5', slots: [
     { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(8.5)] },
