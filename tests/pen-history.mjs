@@ -31,8 +31,11 @@ for (const dir of ['', 'js/']) {
   }
 }
 
-let old = [];
-try { old = readFileSync(file, 'utf8').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')); } catch {}
+let text = '';
+try { text = readFileSync(file, 'utf8'); } catch {}
+const old = text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
 const added = [...used].filter(f => !old.includes(f)).sort();
-writeFileSync(file, HEAD + [...old, ...added].join('\n') + '\n');
+const next = HEAD + [...old, ...added].join('\n') + '\n';
+// 中身が変わるときだけ書く。改行コードだけの違いでは書かない（Windows では git が改行を CRLF にして取り出すので、毎回書くと変更ありに見える）
+if (text.replace(/\r\n/g, '\n') !== next) writeFileSync(file, next);
 if (added.length) console.log(`tests/pen-history.txt に ${added.length} 件足しました（コミットに含めてください）：${added.join(' ')}`);

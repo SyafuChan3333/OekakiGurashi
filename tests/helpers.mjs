@@ -2,9 +2,11 @@
 // CHROME_PATH を指定するとそのブラウザを使う（未指定なら Playwright の Chromium）。
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { startServer } from './server.mjs';
 
-export const OUT = new URL('./out/', import.meta.url).pathname;
+// URL の pathname ではなく fileURLToPath で直す（Windows では pathname が /C:/... になり、使えない）
+export const OUT = fileURLToPath(new URL('./out/', import.meta.url));
 
 export async function open({ phone = true, query = '' } = {}) {
   await mkdir(OUT, { recursive: true });
