@@ -1,4 +1,5 @@
 // 通しプレイ：起動 → 相棒を迎える → おへや → カフェで1人に出す → コンビニ → 設定（セーブ）→ ハラハラの出来事
+import { fileURLToPath } from 'node:url';
 import { open, passSplash, check, finish, selfContained, waitForPage, OUT } from './helpers.mjs';
 
 const { page, errors, close } = await open({ query: '?debug' });
@@ -159,7 +160,7 @@ try {
   await page.click('[data-act="pen"]'); await waitForModalSelector('[data-act="sample"]'); // 待つ：魔法のペンの絵の一覧が開く
   check(r, '魔法のペンの一覧の先頭に「見本を見せる」がある', (await page.locator('.pen-grid > :first-child').getAttribute('data-act')) === 'sample');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act="sample"]')]);
-  await chooser.setFiles(new URL('./fixtures/sample-paper.jpg', import.meta.url).pathname);
+  await chooser.setFiles(fileURLToPath(new URL('./fixtures/sample-paper.jpg', import.meta.url)));
   await page.waitForSelector('[data-act="white"]', { timeout: 6000 });
   const src0 = await page.getAttribute('.sheet .paper img', 'src');
   await page.click('[data-act="white"]'); await waitForPage(page, srcChanged, '.sheet .paper img', src0); // 待つ：白いところを消した絵ができる
@@ -340,7 +341,7 @@ try {
   // 開発用：逃げた状態 → 迎えに行く → やめる
   await goHome(); // おへやにいるまま（念のため）
   await page.click('#settings'); await waitForModalSelector('details.debug'); // 待つ：設定のポップアップが開く
-  await page.click('details.debug summary'); await page.click('[data-act="dbg-escape"]'); await page.waitForSelector('#alert:not([hidden])'); // 待つ：逃げた状態になり、知らせが出る
+  await page.click('details.debug summary'); await page.click('[data-act="dbg-escape"]'); await page.waitForSelector('#alert [data-a="chase"]'); // 待つ：逃げた状態になり、その知らせ（迎えに行く）が出る。直前の「具合が悪い」の知らせが出たままなので、知らせが出ているかだけでは待てない
   check(r, '逃げると知らせが出る', await page.locator('#alert:not([hidden])').count());
   check(r, '逃げている間は、気持ちではなく「外に出ている」', (await page.textContent('#pet-card .feel')) === '外に出ている');
   await page.click('#alert [data-a="chase"]');
