@@ -323,12 +323,12 @@ function petMenu() {
 async function touchUp() {
   let r;
   if (S.canRedrawFresh(state)) {
-    r = await drawFlow({ title: `${state.pet.name}を描き直す`, gallery: PEN.companion, base: S.canTouchUp(state) ? state.pet.image : null, note: 'はじめの3日間は、別の絵に描き直せます。' });
+    r = await drawFlow({ title: `${state.pet.name}を描き直す`, gallery: PEN.companion, base: S.canTouchUp(state) ? state.pet.image : null, layers: S.canTouchUp(state) ? state.pet.layers : null, note: 'はじめの3日間は、別の絵に描き直せます。' });
   } else if (S.canTouchUp(state)) {
-    const img = await openEditor({ title: `${state.pet.name}を手直し`, base: state.pet.image });
-    r = img && { image: img, self: true };
+    const e = await openEditor({ title: `${state.pet.name}を手直し`, base: state.pet.image, layers: state.pet.layers });
+    r = e && { ...e, self: true };
   }
-  if (r) { S.touchUpPet(state, r.image, r.self); syncPet(); world.happy(); say('pet', 'どう？ にあう？'); await persist(); renderHUD(); }
+  if (r) { S.touchUpPet(state, r.image, r.self, r.layers); syncPet(); world.happy(); say('pet', 'どう？ にあう？'); await persist(); renderHUD(); }
 }
 
 // ---- 模様替え（置き場所と引っ越しをまとめる。設計書 3.12） ----
@@ -727,7 +727,7 @@ function startFlow() {
         if (a === 'back') return step2();
         if (a !== 'go') return;
         closeModal();
-        S.createPet(state, { name, personality: pers, image: pic.image, self: pic.self });
+        S.createPet(state, { name, personality: pers, image: pic.image, self: pic.self, layers: pic.layers });
         await persist();
         go('room');
         say('pet', 'はじめまして！');
