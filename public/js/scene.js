@@ -155,6 +155,32 @@ const FURNITURE = {
     w.block(cx, cz, 0.6);
     for (const [dx, dz] of [[0.35, 0.35], [-0.35, 0.35], [0.35, -0.35], [-0.35, -0.35]]) w.box(0.07, 0.3, 0.07, '#7a5236', cx + dx, 0.15, cz + dz);
   },
+  atelier(w, house) {
+    const half = house.size / 2, back = -half;
+    // 大きな窓（奥の壁の左）と窓辺（置き場所 small2 の土台）
+    const sillY = house.slots.find(sl => sl.id === 'small2').pos[1], wx = -1.3, wy = 1.75;
+    w.box(2.0, 1.5, 0.04, '#cfe4ee', wx, wy, back + 0.06);
+    for (const dx of [-1.0, 0, 1.0]) w.box(0.07, 1.56, 0.08, '#fbf6ec', wx + dx, wy, back + 0.08);
+    for (const dy of [-0.75, 0.1, 0.75]) w.box(2.06, 0.07, 0.08, '#fbf6ec', wx, wy + dy, back + 0.08);
+    w.box(2.3, 0.06, 0.4, '#fbf6ec', wx, sillY - 0.03, back + 0.2);
+    // 作業机（奥の壁の右。置き場所 small1 の土台）と、絵の具のびん・筆立て
+    const dx0 = 1.2, dz0 = -3.3;
+    w.box(1.6, 0.06, 0.8, '#c9a27a', dx0, 0.75, dz0);
+    for (const [ex, ez] of [[0.72, 0.32], [-0.72, 0.32], [0.72, -0.32], [-0.72, -0.32]]) w.box(0.07, 0.72, 0.07, '#9c7650', dx0 + ex, 0.36, dz0 + ez);
+    [['#e8826a', 1.45], ['#8fc6dd', 1.6], ['#f1c45a', 1.75]].forEach(([c, x]) => w.cyl(0.055, 0.12, c, x, 0.84, dz0 - 0.15));
+    w.cyl(0.07, 0.18, '#a6d08f', 1.65, 0.87, dz0 + 0.12);
+    for (const dx of [-0.03, 0.03]) w.box(0.015, 0.3, 0.015, '#7d6a48', 1.65 + dx, 1.05, dz0 + 0.12);
+    w.block(dx0 - 0.4, dz0, 0.5); w.block(dx0 + 0.4, dz0, 0.5);
+    // イーゼルと、白いキャンバス。足元に絵の具よけの布
+    const ex = 1.3, ez = -1.9;
+    w.box(1.1, 0.01, 0.9, '#efe8da', ex, 0.005, ez + 0.1);
+    for (const [c, x, z] of [['#e8826a', -0.3, 0.3], ['#8fc6dd', 0.25, 0.1], ['#f1c45a', 0.1, 0.42]]) w.cyl(0.06, 0.012, c, ex + x, 0.012, ez + z);
+    for (const s of [-1, 1]) w.box(0.06, 1.75, 0.06, '#b48a5e', ex + s * 0.3, 0.86, ez).rotation.z = -s * 0.12;
+    w.box(0.06, 1.7, 0.06, '#b48a5e', ex, 0.84, ez - 0.3).rotation.x = -0.35;
+    w.box(0.85, 0.65, 0.04, '#fbf8ef', ex, 1.28, ez + 0.05).rotation.x = -0.08;
+    w.box(0.9, 0.05, 0.12, '#9c7650', ex, 0.93, ez + 0.07);
+    w.block(ex, ez, 0.45);
+  },
 };
 function plainFurniture(w, house) {
   const s = house.size, half = s / 2;

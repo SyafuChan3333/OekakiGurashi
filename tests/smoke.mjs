@@ -273,6 +273,24 @@ try {
   await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
   await page.screenshot({ path: OUT + 'smoke-decor.png' });
 
+  // アトリエ（設計書 3.12）：引っ越すと置き場所が5つになり、大の置き場所には大きな飾りの魔法のペンが並ぶ
+  await page.click('#settings'); await waitForModalSelector('details.debug'); await page.click('details.debug summary'); await page.click('[data-act="dbg-coins"]'); await waitForModalClosed(); // 待つ：設定が開く → コインが増えてポップアップが閉じる
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="move"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  await page.click('[data-act="move"]'); await page.waitForSelector('[data-a="fwd"]'); // 待つ：引っ越し先を見る画面に変わる
+  await page.click('[data-a="fwd"]'); await page.locator('#status .ticket b', { hasText: 'アトリエ' }).waitFor(); // 待つ：次のおうち（アトリエ）を見ている
+  await page.screenshot({ path: OUT + 'smoke-atelier-view.png' });
+  await page.click('[data-a="live"]'); await page.waitForSelector('[data-a="remodel"]'); // 待つ：アトリエに住んで、おへやに戻る
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="large1"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  check(r, 'アトリエの模様替えに、置き場所が5つ出る', await page.locator('[data-act="slot"]').count() === 5);
+  check(r, '和室のちゃぶ台の上に置いた飾りが、アトリエの作業机の上に付いてくる', await page.locator('[data-act="slot"][data-id="small1"] img').count() === 1);
+  await page.click('[data-act="slot"][data-id="large1"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：窓のそばの一覧が開く
+  await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
+  await page.click('[data-act="pen"]'); await waitForModalSelector('[data-act="pick"]'); // 待つ：魔法のペンの絵の一覧が開く
+  check(r, '大の置き場所の魔法のペンには、大きな飾りだけが並ぶ', await page.locator('[data-act="pick"]').count() === 1);
+  await page.locator('[data-act="pick"]').first().click();
+  await page.waitForSelector('[data-act="ok"]'); await page.click('[data-act="ok"]'); await waitForModalClosed(); // 待つ：描き上がり → 飾りを置いてポップアップが閉じる
+  await page.screenshot({ path: OUT + 'smoke-atelier.png' });
+
   // 魔法のペンの子：はじめの3日間は描き直せる。描き上がりに「自分で描き直す」はない。4日目からは手直しも出ない（設計書 2.7）
   await goHome(); // おへやにいるまま（念のため）
   await page.click('#pet-card'); await waitForModalSelector('dl.confirm'); // 待つ：相棒のメニューが開く
