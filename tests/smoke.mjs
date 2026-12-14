@@ -189,6 +189,25 @@ try {
     await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.6); await page.mouse.down();
     for (let k = 1; k <= 6; k++) await page.mouse.move(b.x + b.width * (0.5 + k * 0.03), b.y + b.height * 0.6);
     await page.mouse.up(); }
+  // 塗りつぶし（設計書 3.16）：描くで四角を描き、塗りつぶしで中を押すと、中だけ塗るの層に塗られる（自動で「塗る」になる）
+  await page.click('[data-ed="mode-draw"]');
+  { const b = await page.locator('.ed-line').boundingBox(), at = (x, y) => [b.x + b.width * x, b.y + b.height * y];
+    for (const [x0, y0, x1, y1] of [[0.55, 0.1, 0.9, 0.1], [0.9, 0.1, 0.9, 0.4], [0.9, 0.4, 0.55, 0.4], [0.55, 0.4, 0.55, 0.1]]) {
+      await page.mouse.move(...at(x0, y0)); await page.mouse.down();
+      for (let k = 1; k <= 8; k++) await page.mouse.move(...at(x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8));
+      await page.mouse.up();
+    }
+    await page.click('[data-color="#5f8fc4"]'); await page.click('[data-ed="tool-fill"]');
+    check(r, '塗りつぶしを選ぶと、自動で「塗る」になる', await page.locator('.ed-paper.mode-paint').count());
+    await page.mouse.click(...at(0.72, 0.25)); }
+  { const [inside, outside] = await page.evaluate(() => {
+      const d = document.querySelector('.ed-color').getContext('2d').getImageData(0, 0, 512, 512).data;
+      const blue = (x, y) => { const j = (Math.floor(y) * 512 + Math.floor(x)) * 4; return d[j + 3] > 200 && d[j + 2] > 180 && d[j] < 120; };
+      let i = 0, o = 0;
+      for (let y = 70; y < 190; y += 4) for (let x = 300; x < 440; x += 4) i += blue(x, y);
+      for (let y = 260; y < 500; y += 4) for (let x = 10; x < 500; x += 4) o += blue(x, y);
+      return [i, o]; });
+    check(r, '塗りつぶしは、線で囲んだ中だけを塗る', inside > 900 && outside === 0, `中 ${inside}・外 ${outside}`); }
   await page.click('[data-ed="ok"]'); await page.waitForSelector('#editor', { state: 'hidden' }); // 待つ：描いた絵の取り込み（お絵かきが閉じて、ポスターを飾る）
   await page.click('#sketchbook-btn'); await waitForModalSelector('.sketch-grid .pen-item'); // 待つ：スケッチブックが開く
   const items = await page.locator('.sketch-grid .pen-item').count();

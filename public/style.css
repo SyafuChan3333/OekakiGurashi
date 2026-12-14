@@ -221,6 +221,16 @@ body.editing #hud { display: none; }
   background-size: 24px 24px; background-position: 0 0, 12px 12px; }
 .ed-tools { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .ed-colors, .ed-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+/* 色8つと消しゴムを1段に（設計書 3.16）。道具は 44px にして1段に */
+.ed-colors { gap: 5px; flex-wrap: nowrap; }
+.ed-colors .swatch { width: 34px; height: 34px; flex: none; }
+.swatch.eraser { background: var(--paper); display: flex; align-items: center; justify-content: center; padding: 0; color: var(--ink); }
+.ed-row { gap: 6px; flex-wrap: nowrap; }
+.ed-row .size, .ed-row .tool { min-width: 44px; width: 44px; height: 44px; padding: 0; }
+.ed-row .tool-kind.on { background: var(--ink); color: var(--paper); }
+.ed-row [data-ed="tool-fill"] { margin-right: 6px; }
+.ed-row [data-ed="undo"] { margin-left: 6px; }
+.ed-row .tool.reset { background: #f3a98e; }
 .swatch { width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--ink); }
 .swatch.on { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink); }
 .size, .tool { min-width: 48px; height: 48px; border-radius: 12px; border: 2.5px solid var(--ink); background: var(--paper); display: flex; align-items: center; justify-content: center; font-weight: 700; padding: 0 10px; }
