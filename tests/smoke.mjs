@@ -176,10 +176,18 @@ try {
   await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="wall1"]'); // 待つ：お部屋（模様替え）のポップアップが開く
   await page.click('[data-act="slot"][data-id="wall1"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：ポスターの一覧が開く
   await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="self"]'); // 待つ：描き方を選ぶポップアップが開く
-  await page.click('[data-act="self"]'); await page.waitForSelector('#editor:not([hidden]) .ed-canvas');
-  { const b = await page.locator('.ed-canvas').boundingBox();
+  await page.click('[data-act="self"]'); await page.waitForSelector('#editor:not([hidden]) .ed-line');
+  { const b = await page.locator('.ed-line').boundingBox();
     await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.3); await page.mouse.down();
     for (let k = 1; k <= 10; k++) await page.mouse.move(b.x + b.width * (0.3 + k * 0.04), b.y + b.height * (0.3 + k * 0.03));
+    await page.mouse.up(); }
+  // 描く／塗る（設計書 3.16）：塗るに切り替えると、タブと枠が塗るの色になり、はじめてだけひとことが出る
+  check(r, 'エディタは「描く」から始まる', await page.locator('.ed-paper.mode-draw .ed-tab.on', { hasText: '描く' }).count());
+  await page.click('[data-ed="mode-paint"]');
+  check(r, '「塗る」に切り替えると、タブと枠が塗るになり、はじめてだけひとことが出る', await page.locator('.ed-paper.mode-paint .ed-tab.on', { hasText: '塗る' }).count() && await page.locator('.ed-hint:not([hidden])').count());
+  { const b = await page.locator('.ed-line').boundingBox();
+    await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.6); await page.mouse.down();
+    for (let k = 1; k <= 6; k++) await page.mouse.move(b.x + b.width * (0.5 + k * 0.03), b.y + b.height * 0.6);
     await page.mouse.up(); }
   await page.click('[data-ed="ok"]'); await page.waitForSelector('#editor', { state: 'hidden' }); // 待つ：描いた絵の取り込み（お絵かきが閉じて、ポスターを飾る）
   await page.click('#sketchbook-btn'); await waitForModalSelector('.sketch-grid .pen-item'); // 待つ：スケッチブックが開く

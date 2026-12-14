@@ -353,17 +353,19 @@ export function startOver(s) {
 }
 
 // ---- 相棒 ----
-export function createPet(s, { name, personality, image, self }) {
-  s.pet = { name, personality, image, self, createdDay: s.day, drawnDay: s.day, drawnAt: Date.now() };
+// layers：エディタで描いた子の、描く・塗るの2枚（手直しで分かれたまま開く。設計書 3.16）。魔法のペンの子にはない
+export function createPet(s, { name, personality, image, self, layers = null }) {
+  s.pet = { name, personality, image, self, createdDay: s.day, drawnDay: s.day, drawnAt: Date.now(), ...(layers ? { layers } : {}) };
   s.started = true;
 }
 // 名前と性格は固定。絵は手直しのみ。はじめの3日間だけ白紙から描き直せる（3.6）
 export const canRedrawFresh = s => s.day - (s.pet?.createdDay ?? s.day) < 3;
 // 相棒の絵を替える。手直し（自分で描いた子に描き足す）と、はじめの3日間の描き直し（自分で描く／魔法のペン）の両方
-export function touchUpPet(s, image, self = true) {
+export function touchUpPet(s, image, self = true, layers = null) {
   s.memories.push({ kind: 'before', name: s.pet.name, image: s.pet.image, self: s.pet.self, day: s.day, drawnAt: s.pet.drawnAt ?? null }); // 描いた時刻は前の絵のまま引き継ぐ
   s.pet.image = image;
   s.pet.self = self;
+  if (layers) s.pet.layers = layers; else delete s.pet.layers; // 2枚は、いまの絵の分だけ持つ
   s.pet.drawnDay = s.day;
   s.pet.drawnAt = Date.now();
 }

@@ -39,6 +39,16 @@ check('放っておくと出来事が起きる', events.length > 0, events.join(
   S.walkDone(d, S.walkById('river'));
   check('おさんぽから帰ると、さみしさは 0、汚れはたまる（川べりは多め）', d.care.lonely === 0 && d.care.dirty - dirt === S.walkById('river').dirt && S.walkById('river').dirt > S.walkById('street').dirt); }
 
+// 描く・塗るの2枚（設計書 3.16）：エディタで描いた相棒は2枚も持ち、魔法のペンに描き直したら持たない
+{ const d = S.newState(); S.createPet(d, { name: 'l', personality: 'playful', image: 'flat', self: true, layers: { line: 'L', color: 'C' } });
+  check('自分で描いた相棒は、描く・塗るの2枚も持つ', d.pet.layers?.line === 'L' && d.pet.layers?.color === 'C');
+  S.touchUpPet(d, 'flat2', true, { line: 'L2', color: 'C2' });
+  check('手直しすると、2枚もいまの絵の分になる', d.pet.layers.line === 'L2');
+  S.touchUpPet(d, 'assets/pen/cat1.png', false);
+  check('魔法のペンの絵に描き直すと、2枚は持たない', !('layers' in d.pet));
+  const m = S.newState(); S.createPet(m, { name: 'm', personality: 'playful', image: 'x', self: false });
+  check('魔法のペンの子は、2枚を持たない', !('layers' in m.pet)); }
+
 // 逃げた子を連れ戻す
 const t = S.newState(); S.createPet(t, { name: 'b', personality: 'playful', image: 'x', self: false });
 t.care.status = 'escaped'; S.bringBack(t);
