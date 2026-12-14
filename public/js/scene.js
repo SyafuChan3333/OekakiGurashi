@@ -195,9 +195,11 @@ const FURNITURE = {
     part(new THREE.SphereGeometry(0.13, 24, 16), 0, 1.25, 0.01, 0.88, 1.12, 1); // 頭
     part(new THREE.BoxGeometry(0.035, 0.07, 0.06), 0, 1.24, 0.13).rotation.x = -0.25; // 鼻
     part(new THREE.SphereGeometry(0.11, 16, 12), 0, 1.31, -0.03, 1, 0.72, 1); // 髪のまとまり
-    bust.position.set(1.15, 0, 0.55); bust.rotation.y = -0.5;
+    // 部屋の雰囲気を出す飾りなので、スマホ縦では右はしで少し切れるくらいに寄せる
+    const bx = 1.55, bz = 0.55;
+    bust.position.set(bx, 0, bz); bust.rotation.y = -0.5;
     w.stage.add(bust);
-    w.block(1.15, 0.55, 0.3);
+    w.block(bx, bz, 0.3);
   },
 };
 function plainFurniture(w, house) {
