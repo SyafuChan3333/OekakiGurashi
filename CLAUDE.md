@@ -17,7 +17,7 @@
 
 1. 依頼ごとに、最新の `main` からブランチを切る（`git fetch --depth=50 origin main:refs/remotes/origin/main` → `git checkout -b <名前> origin/main`）
 2. 変更 → `npm test` → 見た目に関わる変更はスクリーンショットで自分の目でも確かめる
-3. artifacts のプレビューに反映して、制作者に触ってもらう（下の「プレビュー」）
+3. artifacts のプレビューに反映して、制作者に触ってもらう（下の「プレビュー」）。プレビューに載せられない環境（手元の Claude Code など）では、`npm run serve` で確かめ、プレビューの更新は claude.ai のチャットに頼むと制作者に伝える
 4. プルリクエストを出す。`main` へのマージは制作者がする
 
 ### プルリクエストは目的ごとに1つ
@@ -48,11 +48,19 @@
 
 ### GitHub の操作
 
-- `gh pr create` は使えない（GraphQL が使えない）。REST で作る：`gh api repos/SyafuChan3333/oekakigurashi/pulls -f title=… -f head=<ブランチ> -f base=main -F body=@本文.md`
-- プッシュは `git -c push.negotiate=true push -u origin <ブランチ>`
+- プルリクエストは `gh pr create` で作る。GraphQL が使えない環境（claude.ai のクラウド環境など）では REST で作る：`gh api repos/SyafuChan3333/oekakigurashi/pulls -f title=… -f head=<ブランチ> -f base=main -F body=@本文.md`
+- プッシュは `git push -u origin <ブランチ>`。claude.ai のクラウド環境（プロキシを通る）では `git -c push.negotiate=true push -u origin <ブランチ>`
 - プルリクエストやコメントは制作者のアカウント名で表示される。区別できるように、コメントは「Claudeより：」で始め、本文の最後に「🤖 Generated with [Claude Code](https://claude.com/claude-code)」を付ける
 - 強制プッシュ・履歴の書き換え・リポジトリの設定変更はしない
-- 節目にはタグを付ける（`v0.1.0` ＝ マイルストーン1）。この環境からはタグをプッシュできないので、GitHub の Releases で制作者に付けてもらう
+- 節目にはタグを付ける（`v0.1.0` ＝ マイルストーン1）。タグをプッシュできない環境（claude.ai のクラウド環境）では、GitHub の Releases で制作者に付けてもらう
+
+### 手元の Claude Code で作業するとき（Hermes などから呼ぶときも）
+
+- このメモ（`CLAUDE.md`）は自動で読まれる。作業の前に `docs/design.md` の関係する章も読む
+- 許可と禁止は `.claude/settings.json` に書いてある（`npm test`・ふだんの `git`・このリポジトリのプルリクエストまわりの `gh` は許可。強制プッシュ・`main` へのプッシュ・`git reset --hard`・リポジトリの削除などは禁止）。上の「強制プッシュ・履歴の書き換えはしない」を、設定でも止めている
+  - 自分の手元だけの許可は `.claude/settings.local.json` に入る（git には入れない）
+- 同じフォルダで2つの作業を同時に走らせない（ブランチがぶつかる）。並べるときは、作業ごとに `git worktree add` で別のフォルダを切る
+- 呼び出し元（Hermes など）が許可の問い合わせに自動で答える設定でも、`.claude/settings.json` の禁止は効く
 
 ## プレビュー（artifacts）
 
