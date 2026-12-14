@@ -111,18 +111,20 @@ export function openEditor({ title, base = null, layers = null }) {
         <div class="ed-stack"><canvas width="512" height="512" class="ed-canvas ed-color"></canvas><canvas width="512" height="512" class="ed-canvas ed-line"></canvas><p class="ed-hint" hidden>塗る：線の下に色がつくよ</p></div>
       </div></div>
       <div class="ed-tools">
-        <div class="ed-colors">${COLORS.map((c, i) => `<button class="swatch ${i === 0 ? 'on' : ''}" data-color="${c}" style="background:${c}" aria-label="色 ${i + 1}"></button>`).join('')}</div>
+        <div class="ed-colors">${COLORS.map((c, i) => `<button class="swatch ${i === 0 ? 'on' : ''}" data-color="${c}" style="background:${c}" aria-label="色 ${i + 1}"></button>`).join('')}<button class="swatch eraser" data-ed="eraser" aria-label="消しゴム">${icon('eraser', 18)}</button></div>
         <div class="ed-row">
+          <button class="tool tool-kind on" data-ed="tool-pen" aria-label="ペン">${icon('pen', 22)}</button>
+          <button class="tool tool-kind" data-ed="tool-fill" aria-label="塗りつぶし（塗るのときだけ）" disabled>${icon('bucket', 22)}</button>
           ${SIZES.map((s, i) => `<button class="size ${i === 1 ? 'on' : ''}" data-size="${s}" aria-label="太さ ${i + 1}"><i style="width:${s / 1.4 + 4}px;height:${s / 1.4 + 4}px"></i></button>`).join('')}
-          <button class="tool" data-ed="eraser" aria-label="消しゴム">${icon('eraser', 24)}</button>
-          <button class="tool" data-ed="undo" aria-label="ひとつ戻す">${icon('undo', 24)}</button>
-          <button class="tool" data-ed="clear">${back ? '元に戻す' : '全部消す'}</button>
+          <button class="tool" data-ed="undo" aria-label="ひとつ戻す">${icon('undo', 22)}</button>
+          <button class="tool reset" data-ed="clear" aria-label="${back ? '最初に戻す（描きはじめの絵に戻る）' : '最初に戻す（白紙に戻る）'}">${icon('reset', 22)}</button>
         </div>
       </div>`;
     const paper = root.querySelector('.ed-paper');
     const cvs = { line: root.querySelector('.ed-line'), color: root.querySelector('.ed-color') };
     const ctxs = { line: cvs.line.getContext('2d'), color: cvs.color.getContext('2d') };
     let mode = 'line'; // いま描いている層（line＝描く、color＝塗る）
+    let tool = 'pen'; // pen（指でなぞる）／fill（囲んだところを塗る。いつも塗るの層）
     let color = COLORS[0], size = SIZES[1], erase = false, history = [];
     // ひとつ戻す：変えた層だけを覚える（最初に戻すは2枚とも）
     const snapshot = (which = [mode]) => {
@@ -145,8 +147,15 @@ export function openEditor({ title, base = null, layers = null }) {
     if (layers) { load('line', layers.line); load('color', layers.color); }
     else if (base) load('base', base);
 
+    const setTool = t => {
+      tool = t;
+      root.querySelectorAll('.tool-kind').forEach(x => x.classList.toggle('on', x.dataset.ed === `tool-${t}`));
+    };
     const setMode = m => {
       mode = m;
+      // 塗りつぶしは塗るの層だけ：描くのときは押せなくし、選んでいたらペンに戻す（選ぶと層が変わる、という驚きを避ける）
+      root.querySelector('[data-ed="tool-fill"]').disabled = m === 'line';
+      if (m === 'line' && tool === 'fill') setTool('pen');
       paper.classList.toggle('mode-draw', m === 'line'); paper.classList.toggle('mode-paint', m === 'color');
       root.querySelectorAll('.ed-tab').forEach(t => { const on = t.dataset.ed === (m === 'line' ? 'mode-draw' : 'mode-paint'); t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
       // はじめて塗るを選んだときだけ、ひとこと
@@ -166,10 +175,25 @@ export function openEditor({ title, base = null, layers = null }) {
       ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
     };
     onDrag(top, {
-      start: e => { snapshot(); last = pos(e); dot(last, last); },
+      start: e => {
+        if (tool === 'fill') { last = null; snapshot(['color']); fillAt(pos(e)); return; }
+        snapshot(); last = pos(e); dot(last, last);
+      },
       move: e => { if (!last) return; const p = pos(e); dot(p, last); last = p; },
       end: () => { last = null; },
     });
+    // 塗りつぶし（設計書 3.16）：見えている絵（色の上に線）の色の境目で止まる範囲を、塗るの層に塗る（消しゴムなら透明に）
+    const fillAt = ([x, y]) => {
+      const view = document.createElement('canvas'); view.width = view.height = 512;
+      const v = view.getContext('2d'); v.drawImage(cvs.color, 0, 0); v.drawImage(cvs.line, 0, 0);
+      const lineA = ctxs.line.getImageData(0, 0, 512, 512).data;
+      const region = fillRegion(v.getImageData(0, 0, 512, 512).data, lineA, Math.floor(x), Math.floor(y));
+      if (!region) return;
+      const img = ctxs.color.getImageData(0, 0, 512, 512), d = img.data;
+      const [r, g, b] = erase ? [0, 0, 0] : hexRGB(color);
+      for (let i = 0; i < region.length; i++) if (region[i]) { const j = i * 4; d[j] = r; d[j + 1] = g; d[j + 2] = b; d[j + 3] = erase ? 0 : 255; }
+      ctxs.color.putImageData(img, 0, 0);
+    };
     const finish = v => {
       root.hidden = true; root.innerHTML = '';
       document.body.classList.remove('editing');
@@ -178,12 +202,14 @@ export function openEditor({ title, base = null, layers = null }) {
     const empty = k => { const px = ctxs[k].getImageData(0, 0, 512, 512).data; for (let i = 3; i < px.length; i += 16) if (px[i] > 10) return false; return true; };
     root.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.color) { color = b.dataset.color; erase = false; root.querySelectorAll('.swatch,.tool').forEach(x => x.classList.toggle('on', x === b)); }
+      if (b.dataset.color) { color = b.dataset.color; erase = false; root.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b)); }
       if (b.dataset.size) { size = +b.dataset.size; root.querySelectorAll('.size').forEach(x => x.classList.toggle('on', x === b)); }
       const a = b.dataset.ed;
       if (a === 'mode-draw') setMode('line');
       if (a === 'mode-paint') setMode('color');
-      if (a === 'eraser') { erase = true; root.querySelectorAll('.swatch,.tool').forEach(x => x.classList.toggle('on', x === b)); }
+      if (a === 'eraser') { erase = true; root.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b)); }
+      if (a === 'tool-pen') setTool('pen');
+      if (a === 'tool-fill' && mode === 'color') setTool('fill');
       if (a === 'undo' && history.length) for (const [k, d] of Object.entries(history.pop())) ctxs[k].putImageData(d, 0, 0);
       if (a === 'clear') { snapshot(['line', 'color']); reset(); }
       if (a === 'cancel') finish(null);
@@ -197,6 +223,70 @@ export function openEditor({ title, base = null, layers = null }) {
     };
   });
 }
+
+// ---- 塗りつぶしの範囲（設計書 3.16） ----
+// view：見えている絵（色の上に線）の画素、lineA：線の層の画素。(sx, sy) を押したところとする
+// 1. 押したところと色が近い画素をつなげてたどる。小さな切れ目（GAP 以下）は、境目を太らせてふさいでからたどる
+// 2. 太らせた分だけ、近い色の画素へ広げ戻す（境目のきわまで塗る）
+// 3. さらに線の層が覆っているところへ少し広げる（線のふちの白いすき間を、線の下に隠す）
+// 返すのは塗る画素の印（Uint8Array 512×512）。押したところが線の上なら null
+const FILL = { near: 48, gap: 3, under: 3 }; // 色の近さの目安、ふさぐ切れ目の幅（片側）、線の下に広げる幅
+const W = 512;
+function fillRegion(view, lineA, sx, sy) {
+  if (sx < 0 || sy < 0 || sx >= W || sy >= W) return null;
+  const n = W * W, s = (sy * W + sx) * 4;
+  const target = [view[s], view[s + 1], view[s + 2], view[s + 3]];
+  const near = new Uint8Array(n); // 押したところと色が近いか
+  for (let i = 0; i < n; i++) {
+    const j = i * 4, a = view[j + 3], ta = target[3];
+    // 透明どうしは同じ色とみなす。それ以外は、色と濃さの差の大きいほうで比べる
+    const diff = a < 16 && ta < 16 ? 0 : Math.max(Math.abs(view[j] - target[0]), Math.abs(view[j + 1] - target[1]), Math.abs(view[j + 2] - target[2]), Math.abs(a - ta));
+    near[i] = diff <= FILL.near ? 1 : 0;
+  }
+  const wall = grow(invert(near), FILL.gap); // 境目を太らせて、小さな切れ目をふさぐ
+  const seed = sy * W + sx;
+  const open = wall[seed] ? near : invert(wall); // 押したところが太らせた境目の中なら、ふさがずにたどる
+  if (!open[seed]) return null;
+  const region = flood(open, seed);
+  // 太らせた分だけ広げ戻す（近い色のところだけ）→ 線の層が覆っているところへ少し広げる
+  const back = grow(region, FILL.gap);
+  for (let i = 0; i < n; i++) if (back[i] && near[i]) region[i] = 1;
+  const under = grow(region, FILL.under);
+  for (let i = 0; i < n; i++) if (under[i] && lineA[i * 4 + 3] > 0) region[i] = 1;
+  return region;
+}
+function invert(m) { const o = new Uint8Array(m.length); for (let i = 0; i < m.length; i++) o[i] = m[i] ? 0 : 1; return o; }
+// 印を r 画素ぶん太らせる（正方形。横 → 縦の順に）
+function grow(m, r) {
+  if (!r) return m.slice();
+  const h = new Uint8Array(m.length), o = new Uint8Array(m.length);
+  for (let y = 0; y < W; y++) {
+    let last = -1e9;
+    for (let x = 0; x < W; x++) { if (m[y * W + x]) last = x; if (x - last <= r) h[y * W + x] = 1; }
+    last = 1e9;
+    for (let x = W - 1; x >= 0; x--) { if (m[y * W + x]) last = x; if (last - x <= r) h[y * W + x] = 1; }
+  }
+  for (let x = 0; x < W; x++) {
+    let last = -1e9;
+    for (let y = 0; y < W; y++) { if (h[y * W + x]) last = y; if (y - last <= r) o[y * W + x] = 1; }
+    last = 1e9;
+    for (let y = W - 1; y >= 0; y--) { if (h[y * W + x]) last = y; if (last - y <= r) o[y * W + x] = 1; }
+  }
+  return o;
+}
+// seed からつながっている open の画素をたどる（上下左右）
+function flood(open, seed) {
+  const out = new Uint8Array(open.length), stack = new Int32Array(open.length);
+  let top = 0; stack[top++] = seed; out[seed] = 1;
+  while (top) {
+    const i = stack[--top], x = i % W;
+    for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+      if (j >= 0 && j < open.length && open[j] && !out[j]) { out[j] = 1; stack[top++] = j; }
+    }
+  }
+  return out;
+}
+const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
 // ---- 見本を見せる（設計書 2.5） ----
 const SAMPLE_MAX = 20 * 1024 * 1024; // これより大きいファイルは読まない
