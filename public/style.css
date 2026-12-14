@@ -207,8 +207,8 @@ body.editing #hud { display: none; }
 /* 描く／塗る（設計書 3.16）：キャンバスの上のタブと枠の色で、いまどちらの層かを見せる。描くは青、塗るはだいだい色 */
 .ed-paper { --mode: #3f6fa8; display: flex; flex-direction: column; width: min(100%, calc(100dvh - 320px)); }
 .ed-paper.mode-paint { --mode: #c8643f; }
-.ed-tabs { display: flex; gap: 6px; padding-left: 10px; align-items: flex-end; }
-.ed-tab { display: flex; align-items: center; gap: 6px; border: 3px solid #b9ad98; border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--paper); color: var(--ink); padding: 6px 14px 4px; margin-top: 6px; font: inherit; font-size: 16px; min-height: 40px; }
+.ed-tabs { display: flex; gap: 4px; padding-left: 4px; align-items: flex-end; }
+.ed-tab { display: flex; align-items: center; gap: 4px; border: 3px solid #b9ad98; border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--paper); color: var(--ink); padding: 6px 8px 4px; margin-top: 6px; font: inherit; font-size: 15px; min-height: 40px; white-space: nowrap; }
 .ed-tab.on { background: var(--mode); border-color: var(--mode); color: #fffdf8; margin-top: 0; }
 .ed-stack { position: relative; aspect-ratio: 1; background: #fff; border: 4px solid var(--mode); border-radius: 14px; overflow: hidden; touch-action: none;
   background-image: linear-gradient(45deg, #f4efe6 25%, transparent 25%, transparent 75%, #f4efe6 75%), linear-gradient(45deg, #f4efe6 25%, transparent 25%, transparent 75%, #f4efe6 75%);
@@ -216,10 +216,10 @@ body.editing #hud { display: none; }
 .ed-stack .ed-canvas { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; background: none; }
 .ed-color { pointer-events: none; }
 /* うすく（描くのときだけ）：下の色の層を見た目だけうすく。左右対称：真ん中に点線 */
-.ed-dim, .ed-mirror { align-self: center; display: flex; align-items: center; gap: 4px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; min-height: 36px; padding: 2px 10px; }
-.ed-dim { margin-left: 4px; }
-.ed-mirror { margin-left: auto; width: 40px; height: 40px; padding: 0; justify-content: center; }
-.ed-dim[aria-pressed="true"], .ed-mirror[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+/* 右端にまとめる：アイコンと名前のついた小さなボタン（押している間は黒） */
+.ed-opts { margin-left: auto; align-self: center; display: flex; gap: 3px; }
+.ed-opt { display: flex; align-items: center; gap: 3px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; min-height: 36px; padding: 2px 5px; white-space: nowrap; }
+.ed-opt[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .ed-stack.dim .ed-color { opacity: 0.4; }
 .ed-stack.mirror::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px dashed #3f6fa8; transform: translateX(-1px); pointer-events: none; }
 .ed-hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 12px; background: var(--paper); border: 2px solid var(--ink); font-size: 13px; white-space: nowrap; pointer-events: none; }

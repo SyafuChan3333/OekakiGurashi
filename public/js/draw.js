@@ -107,8 +107,10 @@ export function openEditor({ title, base = null, layers = null }) {
         <div class="ed-tabs" role="tablist">
           <button class="ed-tab on" role="tab" aria-selected="true" data-ed="mode-draw">${icon('pen', 18)}描く</button>
           <button class="ed-tab" role="tab" aria-selected="false" data-ed="mode-paint">${icon('bucket', 18)}塗る</button>
-          <button class="ed-dim" data-ed="dim" aria-pressed="false">${icon('eye', 16)}うすく</button>
-          <button class="ed-mirror" data-ed="mirror" aria-pressed="false" aria-label="左右対称">${icon('mirror', 20)}</button>
+          <span class="ed-opts">
+            <button class="ed-opt" data-ed="dim" aria-pressed="false">${icon('eye', 14)}塗りうすく</button>
+            <button class="ed-opt" data-ed="mirror" aria-pressed="false">${icon('mirror', 14)}対称モード</button>
+          </span>
         </div>
         <div class="ed-stack"><canvas width="512" height="512" class="ed-canvas ed-color"></canvas><canvas width="512" height="512" class="ed-canvas ed-line"></canvas><p class="ed-hint" hidden>塗る：線の下に色がつくよ</p></div>
       </div></div>
