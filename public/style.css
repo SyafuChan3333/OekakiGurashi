@@ -231,6 +231,7 @@ body.editing #hud { display: none; }
 .ed-row [data-ed="tool-fill"] { margin-right: 6px; }
 .ed-row [data-ed="undo"] { margin-left: 6px; }
 .ed-row .tool.reset { background: #f3a98e; }
+.ed-row .tool:disabled { opacity: 0.35; }
 .swatch { width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--ink); }
 .swatch.on { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink); }
 .size, .tool { min-width: 48px; height: 48px; border-radius: 12px; border: 2.5px solid var(--ink); background: var(--paper); display: flex; align-items: center; justify-content: center; font-weight: 700; padding: 0 10px; }

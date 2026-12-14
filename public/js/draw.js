@@ -114,7 +114,7 @@ export function openEditor({ title, base = null, layers = null }) {
         <div class="ed-colors">${COLORS.map((c, i) => `<button class="swatch ${i === 0 ? 'on' : ''}" data-color="${c}" style="background:${c}" aria-label="色 ${i + 1}"></button>`).join('')}<button class="swatch eraser" data-ed="eraser" aria-label="消しゴム">${icon('eraser', 18)}</button></div>
         <div class="ed-row">
           <button class="tool tool-kind on" data-ed="tool-pen" aria-label="ペン">${icon('pen', 22)}</button>
-          <button class="tool tool-kind" data-ed="tool-fill" aria-label="塗りつぶし">${icon('bucket', 22)}</button>
+          <button class="tool tool-kind" data-ed="tool-fill" aria-label="塗りつぶし（塗るのときだけ）" disabled>${icon('bucket', 22)}</button>
           ${SIZES.map((s, i) => `<button class="size ${i === 1 ? 'on' : ''}" data-size="${s}" aria-label="太さ ${i + 1}"><i style="width:${s / 1.4 + 4}px;height:${s / 1.4 + 4}px"></i></button>`).join('')}
           <button class="tool" data-ed="undo" aria-label="ひとつ戻す">${icon('undo', 22)}</button>
           <button class="tool reset" data-ed="clear" aria-label="${back ? '最初に戻す（描きはじめの絵に戻る）' : '最初に戻す（白紙に戻る）'}">${icon('reset', 22)}</button>
@@ -153,7 +153,9 @@ export function openEditor({ title, base = null, layers = null }) {
     };
     const setMode = m => {
       mode = m;
-      if (m === 'line' && tool === 'fill') setTool('pen'); // 塗りつぶしは塗るの層だけ。描くに戻したらペンにする
+      // 塗りつぶしは塗るの層だけ：描くのときは押せなくし、選んでいたらペンに戻す（選ぶと層が変わる、という驚きを避ける）
+      root.querySelector('[data-ed="tool-fill"]').disabled = m === 'line';
+      if (m === 'line' && tool === 'fill') setTool('pen');
       paper.classList.toggle('mode-draw', m === 'line'); paper.classList.toggle('mode-paint', m === 'color');
       root.querySelectorAll('.ed-tab').forEach(t => { const on = t.dataset.ed === (m === 'line' ? 'mode-draw' : 'mode-paint'); t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
       // はじめて塗るを選んだときだけ、ひとこと
@@ -207,7 +209,7 @@ export function openEditor({ title, base = null, layers = null }) {
       if (a === 'mode-paint') setMode('color');
       if (a === 'eraser') { erase = true; root.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b)); }
       if (a === 'tool-pen') setTool('pen');
-      if (a === 'tool-fill') { setTool('fill'); if (mode !== 'color') setMode('color'); } // 塗りつぶしを選ぶと、自動で「塗る」になる
+      if (a === 'tool-fill' && mode === 'color') setTool('fill');
       if (a === 'undo' && history.length) for (const [k, d] of Object.entries(history.pop())) ctxs[k].putImageData(d, 0, 0);
       if (a === 'clear') { snapshot(['line', 'color']); reset(); }
       if (a === 'cancel') finish(null);

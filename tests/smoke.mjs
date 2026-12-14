@@ -197,8 +197,10 @@ try {
       for (let k = 1; k <= 8; k++) await page.mouse.move(...at(x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8));
       await page.mouse.up();
     }
+    check(r, '描くのときは、塗りつぶしを押せない', await page.locator('[data-ed="tool-fill"]:disabled').count());
+    await page.click('[data-ed="mode-paint"]');
     await page.click('[data-color="#5f8fc4"]'); await page.click('[data-ed="tool-fill"]');
-    check(r, '塗りつぶしを選ぶと、自動で「塗る」になる', await page.locator('.ed-paper.mode-paint').count());
+    check(r, '塗るのときは、塗りつぶしを選べる', await page.locator('[data-ed="tool-fill"].on').count());
     await page.mouse.click(...at(0.72, 0.25)); }
   { const [inside, outside] = await page.evaluate(() => {
       const d = document.querySelector('.ed-color').getContext('2d').getImageData(0, 0, 512, 512).data;
