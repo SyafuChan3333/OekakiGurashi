@@ -96,6 +96,19 @@ S.place(ps, wall, null); check('はずせる', S.placedItem(ps, wall) === null &
 let threw = false; try { S.place(ps, small, p1.id); } catch { threw = true; }
 check('大きさの違う置き場所には置けない', threw);
 check('和室の置き場所は3つ（壁・小・中）', S.houseSlots(ps).map(x => x.size).sort().join() === 'medium,small,wall');
+{
+  // アトリエ（設計書 3.12）：置き場所は5つ。名前はおうちをまたいで同じなので、引っ越しても置いた物が付いてくる
+  const { HOUSES, PEN } = await import('../public/js/data.js');
+  const atelier = HOUSES.find(h => h.id === 'atelier');
+  check('アトリエの置き場所は5つ（壁・小2・中・大）', S.houseSlots(ps, atelier).map(x => x.size).sort().join() === 'large,medium,small,small,wall');
+  check('どのおうちも、置き場所の名前がかぶらない', HOUSES.every(h => new Set(h.slots.map(x => x.id)).size === h.slots.length));
+  const sizes = new Set(HOUSES.flatMap(h => h.slots.map(x => x.size)).filter(x => x !== 'wall'));
+  check('おうちにある床や台の置き場所の大きさには、どれも魔法のペンの絵がある', [...sizes].every(z => PEN.decor.some(d => d.size === z)), [...sizes].join());
+  S.place(ps, wall, p1.id); ps.coins = atelier.price;
+  S.moveHouse(ps, 'atelier');
+  check('アトリエに引っ越しても、壁に置いた物は壁に付いてくる', S.placedItem(ps, S.slotById(ps, 'wall1'))?.id === p1.id && S.placedItem(ps, S.slotById(ps, 'large1')) === null);
+  S.moveHouse(ps, 'washitsu'); S.place(ps, wall, null);
+}
 for (let i = 0; ps.decor.wall.length < S.DECOR_MAX; i++) S.addDecor(ps, wall, { image: 'data:x' + i, self: true });
 threw = false; try { S.addDecor(ps, wall, { image: 'data:over', self: true }); } catch { threw = true; }
 check(`飾りは大きさごとに${S.DECOR_MAX}まで`, S.decorFull(ps, 'wall') && threw && !S.decorFull(ps, 'small'));

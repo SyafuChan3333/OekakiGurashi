@@ -61,3 +61,4 @@ decor-cactus.svg
 decor-plant.svg
 decor-vase.svg
 gift.svg
+decor-bigplant.svg

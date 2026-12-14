@@ -37,7 +37,7 @@ export const SLOT_SIZES = {
 export const SLOT_WIDE = 1.35;
 // おうちと、その置き場所（設計書 3.12）。置き場所の id はおうちをまたいで同じ名前を使う（引っ越しても、同じ id の場所には同じ物が置かれる）
 // slots の pos：床の置き場所は、枠の下の辺の真ん中 [x, y, z]（y は床や台の高さ）。壁の置き場所は、枠の真ん中
-// 立体の家具は scene.js（おうちの id ごと）。和室から作っていて、ほかのおうちはいまは壁の1つだけ
+// 立体の家具は scene.js（おうちの id ごと）。和室・アトリエを作っていて、ほかのおうちはいまは壁の1つだけ
 const backWall = size => -size / 2 + 0.075;
 export const HOUSES = [
   { id: 'washitsu', name: '和室', price: 0, size: 6, wall: '#e8dcc4', floor: '#c9c08f', accent: '#b9a77c', slots: [
@@ -46,7 +46,11 @@ export const HOUSES = [
     { id: 'medium1', size: 'medium', name: 'たたみの隅', pos: [1.3, 0, -1.7] },
   ] },
   { id: 'atelier', name: 'アトリエ', price: 1200, size: 7.5, wall: '#e9eee6', floor: '#d8c4a2', accent: '#9fb6a5', slots: [
-    { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(7.5)] },
+    { id: 'wall1', size: 'wall', name: '壁', pos: [1.25, 2.05, backWall(7.5)] },
+    { id: 'small1', size: 'small', name: '作業机の上', pos: [0.65, 0.78, -3.05] },
+    { id: 'small2', size: 'small', name: '窓辺', pos: [-0.55, 0.98, -3.55] },
+    { id: 'medium1', size: 'medium', name: 'イーゼルの横', pos: [-0.2, 0, -1.75] },
+    { id: 'large1', size: 'large', name: '窓のそば', pos: [-2.05, 0, -3.05] },
   ] },
   { id: 'loft', name: '屋根裏のロフト', price: 2400, size: 8.5, wall: '#d9d5e6', floor: '#c8a882', accent: '#8f8fb5', slots: [
     { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(8.5)] },
@@ -82,7 +86,7 @@ export const SELF_DISCOUNT = 0.7; // 自分で描いた商品は3割引き
 // 絵の決まり（これから足す絵）：正方形 512×512、背景は透明、上下左右に1割ほどの余白、手描きの質感（太めの線、べた塗り寄り）
 // 守ること：絵ファイルを消さない・名前を変えない（セーブには絵の場所が入っている）。選べなくしたいときは、行だけ消す
 // PEN の絵をほかの場面（お客さまなど）でも使うときは、id を持たせて penSrc(種類, id) で取り出す
-// どの絵も、このゲームのために関係者が描いたもの（設計書 6.1）。同じ名前のファイルで上書きすれば差し替わる
+// どの絵も、このゲームのために関係者か Claude が描いたもの（設計書 6.1）。同じ名前のファイルで上書きすれば差し替わる
 const pen = file => `assets/pen/${file}`;
 
 // コラボの相棒：1枚絵＋表情の差分7枚（設計書 3.8。art/collab/README.md）。collab の子は法的表示に名前が出る
@@ -137,6 +141,7 @@ export const PEN = {
     { id: 'vase', name: '一輪ざし', size: 'small', src: pen('decor-vase.svg') },
     { id: 'cactus', name: 'サボテン', size: 'small', src: pen('decor-cactus.svg') },
     { id: 'plant', name: '鉢植え', size: 'medium', src: pen('decor-plant.svg') },
+    { id: 'bigplant', name: '背の高い観葉植物', size: 'large', src: pen('decor-bigplant.svg') },
   ],
   // おへやのポスター（壁の置き場所）
   poster: [
