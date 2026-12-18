@@ -130,7 +130,7 @@ class WallFrame {
 }
 
 // おうちごとの立体の家具（設計書 3.12）。置き場所の位置は data.js の HOUSES.slots と合わせる
-// まだテーマの家具がないおうちは、共通の家具（窓・ラグ・棚）を置く
+// テーマの家具がないおうちは、共通の家具（窓・ラグ・棚）を置く
 const FURNITURE = {
   washitsu(w, house) {
     const half = house.size / 2;
@@ -268,6 +268,70 @@ const FURNITURE = {
     }
     w.block(mx, mz, 0.8);
   },
+  garden(w, house) {
+    const half = house.size / 2, back = -half;
+    const slot = id => house.slots.find(sl => sl.id === id).pos;
+    // 掃き出し窓（奥の壁の左）：床までのガラス戸2枚。外に芝生と空が見える。空の色は時間帯で変わる。両わきにカーテン、上に時計
+    const wx = -1.4, WW = 2.0, WH = 2.05, gz = back + 0.06;
+    w.box(WW, WH - 0.55, 0.02, (TIME_LIGHT[w.time] || TIME_LIGHT[1]).glass, wx, 0.55 + (WH - 0.55) / 2, gz);
+    w.box(WW, 0.55, 0.02, '#a9cf8f', wx, 0.275, gz);
+    for (const dx of [-WW / 2, 0, WW / 2]) w.box(0.07, WH + 0.04, 0.08, '#fbf6ec', wx + dx, WH / 2, gz + 0.02);
+    for (const y of [0.02, WH]) w.box(WW + 0.07, 0.07, 0.08, '#fbf6ec', wx, y, gz + 0.02);
+    for (const s of [-1, 1]) w.box(0.32, WH + 0.25, 0.1, '#f3ead9', wx + s * (WW / 2 + 0.2), (WH + 0.25) / 2, back + 0.14);
+    w.box(WW + 0.9, 0.05, 0.06, '#b48a5e', wx, WH + 0.25, back + 0.12); // カーテンレール
+    w.wallClock(wx, 2.75, back + 0.06);
+    // ソファ（奥の壁ぞい）：座面・背もたれ・ひじかけ。左にコーヒーテーブル、右にフロアランプ
+    const sx = 0.55, SW = 1.7, SD = 0.85, sz = back + 0.08 + SD / 2, seat = 0.44;
+    w.box(SW, seat, SD, '#e8b8a0', sx, seat / 2, sz);
+    w.box(SW, 0.85, 0.22, '#dca58c', sx, 0.425, back + 0.08 + 0.11);
+    for (const s of [-1, 1]) w.box(0.18, 0.6, SD, '#dca58c', sx + s * (SW / 2 - 0.09), 0.3, sz);
+    w.block(sx, sz, 0.75);
+    // コーヒーテーブル（ソファの左。置き場所 small1 の土台）：丸い天板に1本脚
+    const [cx, cy, cz] = slot('small1');
+    w.cyl(0.26, 0.04, '#c9a27a', cx, cy - 0.02, cz); w.cyl(0.04, cy - 0.04, '#9c7650', cx, (cy - 0.04) / 2, cz); w.cyl(0.17, 0.03, '#9c7650', cx, 0.015, cz);
+    w.block(cx, cz, 0.28);
+    const lx = 1.53, lz = back + 0.3;
+    w.cyl(0.15, 0.04, '#5b4a3e', lx, 0.02, lz); w.cyl(0.025, 1.5, '#5b4a3e', lx, 0.77, lz);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 0.3, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#fff1cf', roughness: 1, side: THREE.DoubleSide, emissive: '#fff1cf', emissiveIntensity: 0.35 }));
+    shade.position.set(lx, 1.6, lz); w.stage.add(shade);
+    // ラグ（部屋のまんなか）
+    w.cyl(1.4, 0.02, '#d7e3c8', 0.4, 0.01, -1.9);
+    // 本棚（奥の壁の右。置き場所 small2 の土台）：3段に本を並べる
+    const [bx, by, bz] = slot('small2'), BW = 1.0, BD = 0.4;
+    for (const s of [-1, 1]) w.box(0.04, by, BD, '#9c7650', bx + s * (BW / 2 - 0.02), by / 2, bz);
+    w.box(BW, by, 0.03, '#9c7650', bx, by / 2, bz - BD / 2 + 0.015);
+    const BOOKS = ['#e8826a', '#8fc6dd', '#f1c45a', '#a6d08f', '#c8b4d6', '#e8a6a0'];
+    for (const [i, y] of [0.02, by / 3, by * 2 / 3, by - 0.02].entries()) {
+      w.box(BW, 0.04, BD, '#b48a5e', bx, y, bz);
+      if (i === 3) continue;
+      let x = bx - BW / 2 + 0.08;
+      for (let k = 0; k < 6 - i; k++) { const h = 0.22 + ((k * 7 + i * 3) % 5) * 0.02; w.box(0.08, h, 0.26, BOOKS[(k + i * 2) % BOOKS.length], x + 0.04, y + 0.02 + h / 2, bz + 0.02); x += 0.11; }
+    }
+    w.block(bx, bz, 0.55);
+    // 2階への階段（奥の壁の右はしにぴったりつける。手前から奥へ上がる）：段・踏み板・部屋の側の手すり
+    const N = 12, RUN = 0.3, RISE = 0.24, STW = 0.95, stx = half - STW / 2, z0 = back + 0.05 + N * RUN, top = N * RISE;
+    for (let i = 0; i < N; i++) {
+      const h = (i + 1) * RISE, z = z0 - (i + 0.5) * RUN;
+      w.box(STW, h, RUN, '#c9a27a', stx, h / 2, z);
+      w.box(STW + 0.02, 0.04, RUN + 0.01, '#e2c9a6', stx, h - 0.02, z);
+    }
+    const hx = stx - STW / 2 + 0.03; // 手すりは部屋の側のへり
+    for (let i = 1; i < N; i += 2) w.box(0.04, 0.8, 0.04, '#fbf6ec', hx, (i + 1) * RISE + 0.4, z0 - (i + 0.5) * RUN);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, Math.hypot(N * RUN, N * RISE)), new THREE.MeshStandardMaterial({ color: '#9c7650', roughness: 1 }));
+    rail.position.set(hx, (RISE + top) / 2 + 0.8, z0 - N * RUN / 2); rail.rotation.x = Math.atan2(N * RISE, N * RUN); w.stage.add(rail);
+    for (let z = z0 - RUN; z > z0 - N * RUN; z -= 0.6) w.block(stx, z, 0.5);
+    // ダイニング（手前の左。置き場所 small3 の土台）：テーブルと椅子2脚
+    const [, ty, tz] = slot('small3'), tx = -0.8, TW = 1.0, TD = 0.7;
+    w.box(TW, 0.05, TD, '#c9a27a', tx, ty - 0.025, tz);
+    for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) w.box(0.06, ty - 0.05, 0.06, '#9c7650', tx + ex * (TW / 2 - 0.08), (ty - 0.05) / 2, tz + ez * (TD / 2 - 0.08));
+    for (const s of [-1, 1]) {
+      const cx = tx + s * (TW / 2 + 0.3);
+      w.box(0.42, 0.05, 0.42, '#b48a5e', cx, 0.45, tz);
+      for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) w.box(0.04, 0.45, 0.04, '#9c7650', cx + ex * 0.18, 0.225, tz + ez * 0.18);
+      w.box(0.05, 0.5, 0.42, '#b48a5e', cx + s * 0.19, 0.72, tz); // 背もたれ（テーブルの外がわ）
+    }
+    w.block(tx, tz, 0.7); w.block(tx - TW / 2 - 0.3, tz, 0.3); w.block(tx + TW / 2 + 0.3, tz, 0.3);
+  },
 };
 // おうちのつくり（床のほかの壁・天井）。ないおうちは、奥の壁と左の壁（plainShell）
 const SHELL = {
@@ -305,6 +369,8 @@ function plainShell(w, house) {
   w.box(s, 0.25, 0.12, house.accent, 0, 0.12, -half + 0.08);
 }
 // 屋根裏のロフトの梁の位置（x）と、天窓の位置（x と、床の上での奥行き z）。屋根の形は data.js の HOUSES（roof）
+// 時計の針が指す時刻（時間帯ごと。8.5 は 8時半）。TIME_LIGHT と同じ並び（朝・昼・夕方）
+const CLOCK_HOURS = [8, 12.5, 17];
 const LOFT_RAFTERS = [-2.9, -0.15, 2.4];
 const LOFT_SKYLIGHT = { x: -1.3, z: -1.9 };
 function plainFurniture(w, house) {
@@ -462,6 +528,17 @@ export class World {
     m.position.set(x, y, z);
     this.stage.add(m);
     return m;
+  }
+  // 壁掛けの時計（壁の手前の面 z に貼る）。針は時間帯の時刻（CLOCK_HOURS）を指す
+  wallClock(x, y, z) {
+    const face = this.cyl(0.22, 0.05, '#fbf6ec', x, y, z + 0.04); face.rotation.x = Math.PI / 2;
+    const rim = this.cyl(0.25, 0.04, '#9c7650', x, y, z + 0.02); rim.rotation.x = Math.PI / 2;
+    const t = CLOCK_HOURS[this.time] ?? CLOCK_HOURS[1], hand = (len, wd, turn) => {
+      const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(wd, len, 0.015), new THREE.MeshStandardMaterial({ color: '#5b4a3e', roughness: 1 }));
+      m.position.y = len / 2; g.add(m); g.position.set(x, y, z + 0.075); g.rotation.z = -turn * Math.PI * 2; this.stage.add(g);
+    };
+    hand(0.12, 0.03, (t % 12) / 12); // 短い針
+    hand(0.18, 0.02, t % 1); // 長い針
   }
   cyl(r, h, color, x, y, z) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 32), new THREE.MeshStandardMaterial({ color, roughness: 1 }));

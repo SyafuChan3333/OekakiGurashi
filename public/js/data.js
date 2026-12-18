@@ -38,7 +38,7 @@ export const SLOT_WIDE = 1.35;
 // おうちと、その置き場所（設計書 3.12）。置き場所の id はおうちをまたいで同じ名前を使う（引っ越しても、同じ id の場所には同じ物が置かれる）
 // slots の pos：床の置き場所は、枠の下の辺の真ん中 [x, y, z]（y は床や台の高さ）。壁の置き場所は、枠の真ん中
 // tilt：壁の置き場所を、斜めの天井に合わせて倒す角度（屋根裏のロフト）
-// 立体の家具は scene.js（おうちの id ごと）。和室・アトリエ・屋根裏のロフトを作っていて、ひろい家はいまは壁の1つだけ
+// 立体の家具は scene.js（おうちの id ごと）
 const backWall = size => -size / 2 + 0.075;
 // 屋根裏のロフトの屋根（scene.js の SHELL.loft）：奥の低い壁（軒）から、手前の棟へ上がる斜めの天井。手前の側の屋根は、カメラの側なので作らない
 // eave：軒の高さ　ridge：棟の高さ　ridgeZ：棟の奥行きの位置
@@ -68,7 +68,14 @@ export const HOUSES = [
     { id: 'large1', size: 'large', name: '天窓の下', pos: [-1.85, 0, -2.3] },
   ] },
   { id: 'garden', name: 'ひろい家', price: 3600, size: 9.5, wall: '#eef0e2', floor: '#d6c09b', accent: '#9dbb93', slots: [
-    { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(9.5)] },
+    { id: 'wall1', size: 'wall', name: 'ソファの上の壁', pos: [0.55, 1.7, backWall(9.5)] },
+    { id: 'wall2', size: 'wall', name: '本棚の上の壁', pos: [2.15, 2.25, backWall(9.5)] },
+    { id: 'small1', size: 'small', name: 'コーヒーテーブルの上', pos: [-0.6, 0.52, -4.1] },
+    { id: 'small2', size: 'small', name: '本棚の上', pos: [2.15, 1.3, -4.5] },
+    { id: 'small3', size: 'small', name: 'テーブルの上', pos: [-0.6, 0.74, 1.2] },
+    { id: 'medium1', size: 'medium', name: '窓の前', pos: [-1.25, 0, -3.4] },
+    { id: 'medium2', size: 'medium', name: 'ラグのはし', pos: [1.55, 0, -1.4] },
+    { id: 'large1', size: 'large', name: '窓のそば', pos: [-2.0, 0, -2.8] },
   ] },
 ];
 

@@ -103,6 +103,8 @@ check('和室の置き場所は3つ（壁・小・中）', S.houseSlots(ps).map(
   check('アトリエの置き場所は5つ（壁・小2・中・大）', S.houseSlots(ps, atelier).map(x => x.size).sort().join() === 'large,medium,small,small,wall');
   const loft = HOUSES.find(h => h.id === 'loft');
   check('屋根裏のロフトの置き場所は6つ（壁・小2・中2・大）', S.houseSlots(ps, loft).map(x => x.size).sort().join() === 'large,medium,medium,small,small,wall');
+  const garden = HOUSES.find(h => h.id === 'garden');
+  check('ひろい家の置き場所は8つ（壁2・小3・中2・大）', S.houseSlots(ps, garden).map(x => x.size).sort().join() === 'large,medium,medium,small,small,small,wall,wall');
   check('どのおうちも、置き場所の名前がかぶらない', HOUSES.every(h => new Set(h.slots.map(x => x.id)).size === h.slots.length));
   const sizes = new Set(HOUSES.flatMap(h => h.slots.map(x => x.size)).filter(x => x !== 'wall'));
   check('おうちにある床や台の置き場所の大きさには、どれも魔法のペンの絵がある', [...sizes].every(z => PEN.decor.some(d => d.size === z)), [...sizes].join());
