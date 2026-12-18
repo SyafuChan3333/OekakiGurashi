@@ -280,13 +280,17 @@ const FURNITURE = {
     for (const s of [-1, 1]) w.box(0.32, WH + 0.25, 0.1, '#f3ead9', wx + s * (WW / 2 + 0.2), (WH + 0.25) / 2, back + 0.14);
     w.box(WW + 0.9, 0.05, 0.06, '#b48a5e', wx, WH + 0.25, back + 0.12); // カーテンレール
     w.wallClock(wx, 2.75, back + 0.06);
-    // ソファ（奥の壁ぞい。置き場所 small1 の土台）：座面・背もたれ・ひじかけ。右にフロアランプ
-    const sx = 0.55, SW = 1.7, SD = 0.85, sz = back + 0.08 + SD / 2, seat = slot('small1')[1];
+    // ソファ（奥の壁ぞい）：座面・背もたれ・ひじかけ。左にコーヒーテーブル、右にフロアランプ
+    const sx = 0.55, SW = 1.7, SD = 0.85, sz = back + 0.08 + SD / 2, seat = 0.44;
     w.box(SW, seat, SD, '#e8b8a0', sx, seat / 2, sz);
     w.box(SW, 0.85, 0.22, '#dca58c', sx, 0.425, back + 0.08 + 0.11);
     for (const s of [-1, 1]) w.box(0.18, 0.6, SD, '#dca58c', sx + s * (SW / 2 - 0.09), 0.3, sz);
     w.block(sx, sz, 0.75);
-    const lx = 1.5, lz = back + 0.3;
+    // コーヒーテーブル（ソファの左。置き場所 small1 の土台）：丸い天板に1本脚
+    const [cx, cy, cz] = slot('small1');
+    w.cyl(0.26, 0.04, '#c9a27a', cx, cy - 0.02, cz); w.cyl(0.04, cy - 0.04, '#9c7650', cx, (cy - 0.04) / 2, cz); w.cyl(0.17, 0.03, '#9c7650', cx, 0.015, cz);
+    w.block(cx, cz, 0.28);
+    const lx = 1.53, lz = back + 0.3;
     w.cyl(0.15, 0.04, '#5b4a3e', lx, 0.02, lz); w.cyl(0.025, 1.5, '#5b4a3e', lx, 0.77, lz);
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 0.3, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#fff1cf', roughness: 1, side: THREE.DoubleSide, emissive: '#fff1cf', emissiveIntensity: 0.35 }));
     shade.position.set(lx, 1.6, lz); w.stage.add(shade);
