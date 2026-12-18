@@ -2,7 +2,7 @@
 // 絵（相棒・お客さま・料理）は板に貼って、いつもカメラのほうを向かせる。
 import * as THREE from './three.js';
 import { onDrag } from './input.js';
-import { SLOT_SIZES, SLOT_WIDE } from './data.js';
+import { SLOT_SIZES, SLOT_WIDE, SHOP } from './data.js';
 import { buildModel } from './furniture.js';
 
 const texCache = new Map();
@@ -461,7 +461,7 @@ export class World {
     this.petPos.set(-0.9, 0, 0.7);
     this.petTarget.copy(this.petPos);
   }
-  // ---- コンビニ ----
+  // ---- おさんぽ ----
   // おさんぽの外の景色（設計書 3.13）。look：'front'（家の前）・'park'・'river'・'street'
   // 家の前のほかは、道の両わきの物（木・家など）が手前へ流れて、相棒が歩いているように見せる（setStrolling）
   showOutdoor(look) {
@@ -528,6 +528,7 @@ export class World {
     return m;
   }
 
+  // ---- コンビニ ----
   showShop() {
     if (this.failed) return;
     this.mode = 'shop';
@@ -536,16 +537,9 @@ export class World {
     this.box(12, 0.1, 12, '#d9d4c6', 0, -0.05, 0);
     this.box(12, 3.4, 0.1, '#f3f4ee', 0, 1.7, -2.6);
     this.box(12, 0.35, 0.12, '#7fae6a', 0, 3.0, -2.5);
-    // 棚と商品
-    const colors = ['#e2603f', '#f1c45a', '#5f8fc4', '#c48ab8', '#7fae6a', '#e9a985'];
-    for (const x of [-2.6, -1.0]) {
-      this.box(1.4, 2.0, 0.6, '#c9b79c', x, 1.0, -2.1);
-      for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++)
-        this.box(0.24, 0.3, 0.24, colors[(row * 4 + i + (x > -2 ? 2 : 0)) % colors.length], x - 0.48 + i * 0.32, 0.45 + row * 0.6, -1.95);
-    }
-    this.box(1.4, 0.75, 0.7, '#a7c4d6', 1.5, 0.375, -1.8);
-    this.box(1.5, 0.08, 0.8, '#f3f4ee', 1.5, 0.79, -1.8);
-    this.guest.group.position.set(0.75, 0, -1.0); // 店員さんはカウンターの手前に立つ
+    // 内装（data.js の SHOP）。店員さんはレジのカウンターの奥に立つ
+    this.placeFurniture(SHOP.furniture);
+    this.guest.group.position.set(...SHOP.clerk);
     this.dish.set(null); this.food.set(null);
     this.camBase = { pos: new THREE.Vector3(0, 2.2, 4.4), look: new THREE.Vector3(0, 0.9, -0.8) };
     this.petPos.set(-0.4, 0, 0.6);
