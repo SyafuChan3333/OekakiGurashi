@@ -304,14 +304,13 @@ const FURNITURE = {
       for (let k = 0; k < 6 - i; k++) { const h = 0.22 + ((k * 7 + i * 3) % 5) * 0.02; w.box(0.08, h, 0.26, BOOKS[(k + i * 2) % BOOKS.length], x + 0.04, y + 0.02 + h / 2, bz + 0.02); x += 0.11; }
     }
     w.block(bx, bz, 0.55);
-    // 2階への階段（部屋の右はし。手前から奥へ上がり、奥の2階の床につながる）：段・踏み板・部屋の側の手すり
-    const N = 12, RUN = 0.3, RISE = 0.24, STW = 0.95, stx = 3.25, z0 = back + 0.9 + N * RUN, top = N * RISE;
+    // 2階への階段（奥の壁の右はしにぴったりつける。手前から奥へ上がる）：段・踏み板・部屋の側の手すり
+    const N = 12, RUN = 0.3, RISE = 0.24, STW = 0.95, stx = half - STW / 2, z0 = back + 0.05 + N * RUN, top = N * RISE;
     for (let i = 0; i < N; i++) {
       const h = (i + 1) * RISE, z = z0 - (i + 0.5) * RUN;
       w.box(STW, h, RUN, '#c9a27a', stx, h / 2, z);
       w.box(STW + 0.02, 0.04, RUN + 0.01, '#e2c9a6', stx, h - 0.02, z);
     }
-    w.box(half - stx + STW / 2, 0.18, 0.9, '#c9a27a', (stx - STW / 2 + half) / 2, top - 0.09, back + 0.45); // 2階の床のはし
     const hx = stx - STW / 2 + 0.03; // 手すりは部屋の側のへり
     for (let i = 1; i < N; i += 2) w.box(0.04, 0.8, 0.04, '#fbf6ec', hx, (i + 1) * RISE + 0.4, z0 - (i + 0.5) * RUN);
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, Math.hypot(N * RUN, N * RISE)), new THREE.MeshStandardMaterial({ color: '#9c7650', roughness: 1 }));
