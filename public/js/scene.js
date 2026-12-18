@@ -271,39 +271,68 @@ const FURNITURE = {
   garden(w, house) {
     const half = house.size / 2, back = -half;
     const slot = id => house.slots.find(sl => sl.id === id).pos;
-    // 掃き出し窓（奥の壁の左）：床までのガラス戸2枚。外に芝生と空が見える。空の色は時間帯で変わる。両わきにカーテン
-    const wx = -1.4, WW = 2.0, WH = 2.05, gz = back + 0.06;
+    // 2階への階段（奥の壁ぞい。右から左へ上がり、左はしの2階の通路につながる）：段・手すり
+    const N = 10, RUN = 0.22, RISE = 0.26, SD = 0.9, xr = -0.35, sz = back + 0.05 + SD / 2, top = N * RISE;
+    for (let i = 0; i < N; i++) {
+      const h = (i + 1) * RISE, x = xr - (i + 0.5) * RUN;
+      w.box(RUN, h, SD, '#c9a27a', x, h / 2, sz);
+      w.box(RUN + 0.01, 0.04, SD + 0.02, '#e2c9a6', x, h - 0.02, sz); // 踏み板
+    }
+    const xl = xr - N * RUN; // 階段の上の端。ここから左の壁まで、2階の通路
+    w.box(xl + half, 0.18, SD, '#c9a27a', (xl - half) / 2, top - 0.09, sz);
+    const fz = sz + SD / 2 - 0.04; // 手すりは手前のへり
+    for (let i = 1; i < N; i += 2) w.box(0.04, 0.8, 0.04, '#fbf6ec', xr - (i + 0.5) * RUN, (i + 1) * RISE + 0.4, fz);
+    for (const x of [xl - 0.6, xl - 1.4, xl - 2.2]) w.box(0.04, 0.8, 0.04, '#fbf6ec', x, top + 0.4, fz);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(N * RUN, N * RISE), 0.06, 0.07), new THREE.MeshStandardMaterial({ color: '#9c7650', roughness: 1 }));
+    rail.position.set((xr + xl) / 2, (RISE + top) / 2 + 0.8, fz); rail.rotation.z = -Math.atan2(N * RISE, N * RUN); w.stage.add(rail);
+    w.box(xl + half, 0.06, 0.07, '#9c7650', (xl - half) / 2, top + 0.8, fz);
+    for (let x = xr - RUN; x > xl; x -= 0.6) w.block(x, sz, 0.45);
+    // 階段の前の低い本棚（置き場所 small2 の土台）
+    const [bx, by, bz] = slot('small2'), BW = 1.1, BD = 0.3;
+    for (const s of [-1, 1]) w.box(0.04, by, BD, '#9c7650', bx + s * (BW / 2 - 0.02), by / 2, bz);
+    w.box(BW, by, 0.03, '#9c7650', bx, by / 2, bz - BD / 2 + 0.015);
+    const BOOKS = ['#e8826a', '#8fc6dd', '#f1c45a', '#a6d08f', '#c8b4d6', '#e8a6a0'];
+    for (const [i, y] of [0.02, by / 2, by - 0.02].entries()) {
+      w.box(BW, 0.04, BD, '#b48a5e', bx, y, bz);
+      if (i === 2) continue;
+      let x = bx - BW / 2 + 0.08;
+      for (let k = 0; k < 7 - i * 2; k++) { const h = 0.26 + ((k * 7 + i * 3) % 5) * 0.03; w.box(0.08, h, 0.22, BOOKS[(k + i * 2) % BOOKS.length], x + 0.04, y + 0.02 + h / 2, bz + 0.02); x += 0.11; }
+    }
+    w.block(bx, bz, 0.5);
+    // 掃き出し窓（奥の壁のまんなか）：床までのガラス戸2枚。外に芝生と空。空の色は時間帯で変わる。両わきにカーテン、上に時計
+    const wx = 0.7, WW = 1.6, WH = 2.05, gz = back + 0.06;
     w.box(WW, WH - 0.55, 0.02, (TIME_LIGHT[w.time] || TIME_LIGHT[1]).glass, wx, 0.55 + (WH - 0.55) / 2, gz);
     w.box(WW, 0.55, 0.02, '#a9cf8f', wx, 0.275, gz);
     for (const dx of [-WW / 2, 0, WW / 2]) w.box(0.07, WH + 0.04, 0.08, '#fbf6ec', wx + dx, WH / 2, gz + 0.02);
     for (const y of [0.02, WH]) w.box(WW + 0.07, 0.07, 0.08, '#fbf6ec', wx, y, gz + 0.02);
-    for (const s of [-1, 1]) w.box(0.32, WH + 0.25, 0.1, '#f3ead9', wx + s * (WW / 2 + 0.2), (WH + 0.25) / 2, back + 0.14);
-    w.box(WW + 0.9, 0.05, 0.06, '#b48a5e', wx, WH + 0.25, back + 0.12); // カーテンレール
-    // ソファ（奥の壁ぞい。置き場所 small1 の土台）：座面・背もたれ・ひじかけ
-    const sx = 0.55, SW = 1.7, SD = 0.85, sz = back + 0.08 + SD / 2, seat = slot('small1')[1];
-    w.box(SW, seat, SD, '#e8b8a0', sx, seat / 2, sz);
+    for (const s of [-1, 1]) w.box(0.26, WH + 0.25, 0.1, '#f3ead9', wx + s * (WW / 2 + 0.16), (WH + 0.25) / 2, back + 0.14);
+    w.box(WW + 0.7, 0.05, 0.06, '#b48a5e', wx, WH + 0.25, back + 0.12); // カーテンレール
+    const clock = w.cyl(0.22, 0.05, '#fbf6ec', wx, 2.75, back + 0.1); clock.rotation.x = Math.PI / 2;
+    const rim = w.cyl(0.25, 0.04, '#9c7650', wx, 2.75, back + 0.08); rim.rotation.x = Math.PI / 2;
+    w.box(0.03, 0.15, 0.02, '#5b4a3e', wx, 2.81, back + 0.14); w.box(0.11, 0.03, 0.02, '#5b4a3e', wx + 0.05, 2.75, back + 0.14);
+    // ソファ（奥の壁の右。置き場所 small1 の土台）：座面・背もたれ・ひじかけ。左にフロアランプ
+    const sx = 2.2, SW = 1.4, SDp = 0.85, ssz = back + 0.08 + SDp / 2, seat = slot('small1')[1];
+    w.box(SW, seat, SDp, '#e8b8a0', sx, seat / 2, ssz);
     w.box(SW, 0.85, 0.22, '#dca58c', sx, 0.425, back + 0.08 + 0.11);
-    for (const s of [-1, 1]) w.box(0.18, 0.6, SD, '#dca58c', sx + s * (SW / 2 - 0.09), 0.3, sz);
-    w.block(sx, sz, 0.75);
-    // ローテーブル（ソファの前。置き場所 small3 の土台）
-    const [, ty, tz] = slot('small3'), tx = 0.55;
-    w.box(1.05, 0.05, 0.6, '#c9a27a', tx, ty - 0.025, tz);
-    for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) w.box(0.06, ty - 0.05, 0.06, '#9c7650', tx + ex * 0.45, (ty - 0.05) / 2, tz + ez * 0.24);
-    w.block(tx, tz, 0.5);
-    // ラグ（部屋のまんなか）
-    w.cyl(1.4, 0.02, '#d7e3c8', 0.4, 0.01, -1.9);
-    // 本棚（奥の壁の右。置き場所 small2 の土台）：3段に本を並べる
-    const [bx, by, bz] = slot('small2'), BW = 1.0, BD = 0.4;
-    for (const s of [-1, 1]) w.box(0.04, by, BD, '#9c7650', bx + s * (BW / 2 - 0.02), by / 2, bz);
-    w.box(BW, by, 0.03, '#9c7650', bx, by / 2, bz - BD / 2 + 0.015);
-    const BOOKS = ['#e8826a', '#8fc6dd', '#f1c45a', '#a6d08f', '#c8b4d6', '#e8a6a0'];
-    for (const [i, y] of [0.02, by / 3, by * 2 / 3, by - 0.02].entries()) {
-      w.box(BW, 0.04, BD, '#b48a5e', bx, y, bz);
-      if (i === 3) continue;
-      let x = bx - BW / 2 + 0.08;
-      for (let k = 0; k < 6 - i; k++) { const h = 0.22 + ((k * 7 + i * 3) % 5) * 0.02; w.box(0.08, h, 0.26, BOOKS[(k + i * 2) % BOOKS.length], x + 0.04, y + 0.02 + h / 2, bz + 0.02); x += 0.11; }
+    for (const s of [-1, 1]) w.box(0.18, 0.6, SDp, '#dca58c', sx + s * (SW / 2 - 0.09), 0.3, ssz);
+    w.block(sx, ssz, 0.7);
+    const lx = 1.75 - 0.1, lz = back + 0.35;
+    w.cyl(0.16, 0.04, '#5b4a3e', lx, 0.02, lz); w.cyl(0.025, 1.5, '#5b4a3e', lx, 0.77, lz);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.3, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#fff1cf', roughness: 1, side: THREE.DoubleSide, emissive: '#fff1cf', emissiveIntensity: 0.35 }));
+    shade.position.set(lx, 1.6, lz); w.stage.add(shade);
+    // ラグ（窓の前）
+    w.cyl(1.25, 0.02, '#d7e3c8', 0.75, 0.01, -2.5);
+    // ダイニング（手前の左。置き場所 small3 の土台）：テーブルと椅子2脚。奥の本棚と重ならないよう、手前に出す
+    const [, ty, tz] = slot('small3'), tx = -0.8, TW = 1.0, TD = 0.7;
+    w.box(TW, 0.05, TD, '#c9a27a', tx, ty - 0.025, tz);
+    for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) w.box(0.06, ty - 0.05, 0.06, '#9c7650', tx + ex * (TW / 2 - 0.08), (ty - 0.05) / 2, tz + ez * (TD / 2 - 0.08));
+    for (const s of [-1, 1]) {
+      const cx = tx + s * (TW / 2 + 0.3);
+      w.box(0.42, 0.05, 0.42, '#b48a5e', cx, 0.45, tz);
+      for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) w.box(0.04, 0.45, 0.04, '#9c7650', cx + ex * 0.18, 0.225, tz + ez * 0.18);
+      w.box(0.05, 0.5, 0.42, '#b48a5e', cx + s * 0.19, 0.72, tz); // 背もたれ（テーブルの外がわ）
     }
-    w.block(bx, bz, 0.55);
+    w.block(tx, tz, 0.75); w.block(tx - TW / 2 - 0.3, tz, 0.3); w.block(tx + TW / 2 + 0.3, tz, 0.3);
   },
 };
 // おうちのつくり（床のほかの壁・天井）。ないおうちは、奥の壁と左の壁（plainShell）
