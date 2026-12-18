@@ -201,7 +201,112 @@ const FURNITURE = {
     w.stage.add(bust);
     w.block(bx, bz, 0.3);
   },
+  loft(w, house) {
+    const slot = id => house.slots.find(sl => sl.id === id).pos;
+    const mat = color => new THREE.MeshStandardMaterial({ color, roughness: 1 });
+    // a から b へのびる棒（r0 が a の側、r1 が b の側の太さ）
+    const rod = (a, b, r0, r1, color) => {
+      const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, d.length(), 16), mat(color));
+      m.position.copy(a).addScaledVector(d, 0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      w.stage.add(m);
+      return m;
+    };
+    // 天窓（斜めの天井。カメラのほうを向いた面に、ガラスと枠）。ガラスの色は時間帯で変わる
+    const roof = w.roof, sky = LOFT_SKYLIGHT, u = (sky.z - roof.position.z) / Math.cos(roof.rotation.x);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 1.4), new THREE.MeshBasicMaterial({ color: (TIME_LIGHT[w.time] || TIME_LIGHT[1]).glass }));
+    glass.position.set(sky.x, -0.06, u); roof.add(glass);
+    for (const [fw, fd, dx, du] of [[1.24, 0.08, 0, -0.72], [1.24, 0.08, 0, 0.72], [0.08, 1.52, -0.58, 0], [0.08, 1.52, 0.58, 0], [1.1, 0.05, 0, 0]]) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.06, fd), mat('#fbf6ec'));
+      f.position.set(sky.x + dx, -0.09, u + du); roof.add(f);
+    }
+    roof.updateMatrixWorld();
+    const skyPos = new THREE.Vector3(sky.x, -0.06, u).applyMatrix4(roof.matrixWorld);
+    // 天窓から差す光：天窓から床へのうすい光の筋と、床の光のだまり
+    const floorPos = new THREE.Vector3(skyPos.x + 0.2, 0.004, skyPos.z + 0.7);
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.2), new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: 0.45, depthWrite: false }));
+    patch.rotation.x = -Math.PI / 2; patch.position.copy(floorPos); w.stage.add(patch);
+    const beamDir = new THREE.Vector3().subVectors(floorPos, skyPos);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, beamDir.length(), 4, 1, true), new THREE.MeshBasicMaterial({ color: '#fff3c8', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.copy(skyPos).addScaledVector(beamDir, 0.5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), beamDir.normalize());
+    beam.rotateY(Math.PI / 4);
+    w.stage.add(beam);
+    // 望遠鏡（天窓の右下）：三脚の上に、天窓のほうを向いた筒
+    const tx = 0.2, tz = -1.1, top = new THREE.Vector3(tx, 1.0, tz);
+    for (const a of [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]) rod(top, new THREE.Vector3(tx + Math.cos(a) * 0.38, 0, tz + Math.sin(a) * 0.38), 0.03, 0.025, '#9c7650');
+    w.box(0.14, 0.1, 0.14, '#5b4a3e', tx, 1.03, tz);
+    const c = new THREE.Vector3(tx, 1.15, tz), dir = skyPos.clone().sub(c).normalize();
+    rod(c.clone().addScaledVector(dir, -0.4), c.clone().addScaledVector(dir, 0.5), 0.06, 0.1, '#3f5a7a'); // 筒（先が太い）
+    rod(c.clone().addScaledVector(dir, 0.42), c.clone().addScaledVector(dir, 0.52), 0.11, 0.11, '#d9b45a'); // 筒の先の金の輪
+    rod(c.clone().addScaledVector(dir, -0.55), c.clone().addScaledVector(dir, -0.4), 0.03, 0.03, '#2f3b4a'); // のぞく口
+    w.block(tx, tz, 0.4);
+    // 古いトランク（奥の右。置き場所 small1 の土台）：本体・ふた・金具
+    const [kx, ky, kz] = slot('small1');
+    w.box(0.9, ky - 0.1, 0.5, '#a0603a', kx, (ky - 0.1) / 2, kz);
+    w.box(0.94, 0.1, 0.54, '#7d4a2c', kx, ky - 0.05, kz);
+    for (const s of [-1, 1]) w.box(0.06, ky + 0.01, 0.55, '#d9b45a', kx + s * 0.27, ky / 2, kz);
+    w.box(0.1, 0.1, 0.03, '#d9b45a', kx, ky - 0.14, kz + 0.27);
+    w.block(kx, kz, 0.5);
+    // 低い棚（奥の低い壁ぞい。置き場所 small2 の土台）：板の箱に、本を並べる
+    const [lx, ly, lz] = slot('small2'), SW = 1.3, SD = 0.45;
+    w.box(SW, 0.04, SD, '#b48a5e', lx, ly - 0.02, lz);
+    w.box(SW, 0.04, SD, '#b48a5e', lx, 0.02, lz);
+    w.box(SW, 0.04, SD, '#b48a5e', lx, ly / 2, lz);
+    for (const s of [-1, 1]) w.box(0.04, ly, SD, '#9c7650', lx + s * (SW / 2 - 0.02), ly / 2, lz);
+    w.box(SW, ly, 0.03, '#9c7650', lx, ly / 2, lz - SD / 2 + 0.015);
+    [['#e8826a', 0.18], ['#8fc6dd', 0.2], ['#f1c45a', 0.16], ['#a6d08f', 0.19]].forEach(([col, h], i) => w.box(0.08, h, 0.3, col, lx - 0.5 + i * 0.1, 0.04 + h / 2, lz + 0.02));
+    w.box(0.3, 0.08, 0.3, '#c8b4d6', lx + 0.35, ly / 2 + 0.06, lz + 0.02);
+    w.block(lx, lz, 0.6);
+    // マットレス（手前の左）と毛布・クッション
+    const mx = -1.7, mz = 0.1;
+    w.box(1.2, 0.16, 1.8, '#f3ead9', mx, 0.08, mz);
+    w.box(1.24, 0.06, 1.0, '#9fa6d6', mx, 0.18, mz + 0.4);
+    for (const [cx, col] of [[-0.25, '#f1c45a'], [0.25, '#e8a6a0']]) {
+      const cu = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 12), mat(col));
+      cu.position.set(mx + cx, 0.26, mz - 0.6); cu.scale.set(1, 0.45, 0.75); w.stage.add(cu);
+    }
+    w.block(mx, mz, 0.8);
+  },
 };
+// おうちのつくり（床のほかの壁・天井）。ないおうちは、奥の壁と左の壁（plainShell）
+const SHELL = {
+  // 屋根裏のロフト：屋根を横から切った形。奥は低い壁（軒）で、そこから手前へ上がる斜めの天井に梁。左右は三角の壁。手前の屋根はカメラの側なので作らない
+  loft(w, house) {
+    const s = house.size, half = s / 2, { eave, ridge, ridgeZ } = house.roof;
+    w.box(s, eave, 0.1, house.wall, 0, eave / 2, -half);
+    w.box(s, 0.25, 0.12, house.accent, 0, 0.12, -half + 0.08);
+    // 左右の三角の壁（手前の側は、作らない屋根の線で切る）
+    const frontY = ridge - (ridge - eave) * (half - ridgeZ) / (ridgeZ + half);
+    const g = new THREE.Shape([[-half, 0], [-half, eave], [ridgeZ, ridge], [half, frontY], [half, 0]].map(([z, y]) => new THREE.Vector2(-z, y)));
+    for (const x of [-1, 1]) {
+      const m = new THREE.Mesh(new THREE.ExtrudeGeometry(g, { depth: 0.1, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: house.wall, roughness: 1 }));
+      m.rotation.y = Math.PI / 2; m.position.x = x * half - 0.05; w.stage.add(m);
+    }
+    // 斜めの天井：板と梁を、天井の傾きに合わせた group に入れる（group の中では、z が斜めにはかった位置で + が棟の側、-y が下から見える面）
+    const ang = Math.atan2(ridge - eave, ridgeZ + half), len = Math.hypot(ridgeZ + half, ridge - eave) + 0.1;
+    const roof = new THREE.Group();
+    roof.position.set(0, (eave + ridge) / 2, (ridgeZ - half) / 2);
+    roof.rotation.x = -ang;
+    roof.add(new THREE.Mesh(new THREE.BoxGeometry(s, 0.1, len), new THREE.MeshStandardMaterial({ color: '#dcc7a4', roughness: 1 })));
+    for (const x of LOFT_RAFTERS) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, len), new THREE.MeshStandardMaterial({ color: '#a07a55', roughness: 1 }));
+      r.position.set(x, -0.1, 0); roof.add(r);
+    }
+    w.stage.add(roof);
+    w.roof = roof;
+    w.box(s, 0.16, 0.16, '#a07a55', 0, ridge - 0.12, ridgeZ); // 棟木
+  },
+};
+function plainShell(w, house) {
+  const s = house.size, half = s / 2;
+  w.box(s, 3.2, 0.1, house.wall, 0, 1.6, -half);
+  w.box(0.1, 3.2, s, house.wall, -half, 1.6, 0);
+  w.box(s, 0.25, 0.12, house.accent, 0, 0.12, -half + 0.08);
+}
+// 屋根裏のロフトの梁の位置（x）と、天窓の位置（x と、床の上での奥行き z）。屋根の形は data.js の HOUSES（roof）
+const LOFT_RAFTERS = [-2.9, -0.15, 2.4];
+const LOFT_SKYLIGHT = { x: -1.3, z: -1.9 };
 function plainFurniture(w, house) {
   const s = house.size, half = s / 2;
   w.box(1.8, 1.3, 0.06, '#dbe8ef', 1.1, 1.8, -half + 0.08);
@@ -210,11 +315,11 @@ function plainFurniture(w, house) {
   w.box(1.1, 0.5, 0.7, house.accent, half - 1.2, 0.25, -half + 1.0);
   w.block(half - 1.2, -half + 1.0, 0.6);
 }
-// 時間帯ごとの光（設計書 3.7）：空の光・日ざしの色と強さ、おへやの背景に混ぜる色
+// 時間帯ごとの光（設計書 3.7）：空の光・日ざしの色と強さ、おへやの背景に混ぜる色、窓のガラスの色（屋根裏のロフトの天窓）
 const TIME_LIGHT = [
-  { sky: '#f2f6ff', hemi: 2.25, sun: '#ffffff', sunI: 1.1, tint: '#dfe9f2', mix: 0.12 }, // 朝：すこし青みのある、すっきりした光
-  { sky: '#fff8ee', hemi: 2.2, sun: '#ffffff', sunI: 1.2, tint: '#ffffff', mix: 0 },      // 昼：いままでの光
-  { sky: '#ffd2a6', hemi: 1.95, sun: '#ffab6b', sunI: 1.05, tint: '#e69a62', mix: 0.22 }, // 夕方：だいだい色
+  { sky: '#f2f6ff', hemi: 2.25, sun: '#ffffff', sunI: 1.1, tint: '#dfe9f2', mix: 0.12, glass: '#d6e9f5' }, // 朝：すこし青みのある、すっきりした光
+  { sky: '#fff8ee', hemi: 2.2, sun: '#ffffff', sunI: 1.2, tint: '#ffffff', mix: 0, glass: '#bfe0f5' }, // 昼：いままでの光
+  { sky: '#ffd2a6', hemi: 1.95, sun: '#ffab6b', sunI: 1.05, tint: '#e69a62', mix: 0.22, glass: '#f6c08e' }, // 夕方：だいだい色
 ];
 // おさんぽの景色（設計書 3.13）。kind：道の両わきに並べる物
 const OUTDOOR = {
@@ -381,12 +486,11 @@ export class World {
     this.mode = 'room';
     this.clearStage();
     const s = house.size, half = s / 2;
+    this.house = house;
     this.bounds = half - 0.9;
     this.scene.background = new THREE.Color(house.wall).lerp(new THREE.Color(TIME_LIGHT[this.time].tint), TIME_LIGHT[this.time].mix);
     this.box(s, 0.1, s, house.floor, 0, -0.05, 0);
-    this.box(s, 3.2, 0.1, house.wall, 0, 1.6, -half);
-    this.box(0.1, 3.2, s, house.wall, -half, 1.6, 0);
-    this.box(s, 0.25, 0.12, house.accent, 0, 0.12, -half + 0.08);
+    (SHELL[house.id] || plainShell)(this, house);
     (FURNITURE[house.id] || plainFurniture)(this, house);
     // 置き場所：枠を用意して、置いている絵を貼る
     for (const slot of house.slots) {
@@ -394,6 +498,7 @@ export class World {
       if (slot.size === 'wall') {
         const f = new WallFrame(h, h * SLOT_WIDE);
         f.group.position.set(x, y, z);
+        if (slot.tilt) f.group.rotation.x = slot.tilt;
         this.stage.add(f.group);
         this.slots.set(slot.id, { frame: f });
       } else {
