@@ -37,8 +37,15 @@ export const SLOT_SIZES = {
 export const SLOT_WIDE = 1.35;
 // おうちと、その置き場所（設計書 3.12）。置き場所の id はおうちをまたいで同じ名前を使う（引っ越しても、同じ id の場所には同じ物が置かれる）
 // slots の pos：床の置き場所は、枠の下の辺の真ん中 [x, y, z]（y は床や台の高さ）。壁の置き場所は、枠の真ん中
-// 立体の家具は scene.js（おうちの id ごと）。和室・アトリエを作っていて、ほかのおうちはいまは壁の1つだけ
+// tilt：壁の置き場所を、斜めの天井に合わせて倒す角度（屋根裏のロフト）
+// 立体の家具は scene.js（おうちの id ごと）。和室・アトリエ・屋根裏のロフトを作っていて、ひろい家はいまは壁の1つだけ
 const backWall = size => -size / 2 + 0.075;
+// 屋根裏のロフトの屋根（scene.js の SHELL.loft）：奥の低い壁（軒）から、手前の棟へ上がる斜めの天井。手前の側の屋根は、カメラの側なので作らない
+// eave：軒の高さ　ridge：棟の高さ　ridgeZ：棟の奥行きの位置
+const LOFT = { size: 8.5, eave: 1.3, ridge: 4.4, ridgeZ: 1.0 };
+const loftRoofY = z => LOFT.eave + (LOFT.ridge - LOFT.eave) * (z + LOFT.size / 2) / (LOFT.ridgeZ + LOFT.size / 2);
+// 斜めの天井に貼る壁の置き場所の傾き（枠の上を棟の側に倒す。rotation.x）
+const LOFT_TILT = Math.PI / 2 - Math.atan2(LOFT.ridge - LOFT.eave, LOFT.ridgeZ + LOFT.size / 2);
 export const HOUSES = [
   { id: 'washitsu', name: '和室', price: 0, size: 6, wall: '#e8dcc4', floor: '#c9c08f', accent: '#b9a77c', slots: [
     { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(6)] },
@@ -52,8 +59,13 @@ export const HOUSES = [
     { id: 'medium1', size: 'medium', name: 'イーゼルの横', pos: [-0.2, 0, -1.75] },
     { id: 'large1', size: 'large', name: '窓のそば', pos: [-2.05, 0, -3.05] },
   ] },
-  { id: 'loft', name: '屋根裏のロフト', price: 2400, size: 8.5, wall: '#d9d5e6', floor: '#c8a882', accent: '#8f8fb5', slots: [
-    { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(8.5)] },
+  { id: 'loft', name: '屋根裏のロフト', price: 2400, size: LOFT.size, wall: '#d9d5e6', floor: '#c8a882', accent: '#8f8fb5', roof: LOFT, slots: [
+    { id: 'wall1', size: 'wall', name: '天井', pos: [1.05, loftRoofY(-2.1) - 0.08, -2.1], tilt: LOFT_TILT },
+    { id: 'small1', size: 'small', name: 'トランクの上', pos: [1.4, 0.5, -3.7] },
+    { id: 'small2', size: 'small', name: '低い棚の上', pos: [-0.9, 0.5, -3.85] },
+    { id: 'medium1', size: 'medium', name: '望遠鏡の横', pos: [0.95, 0, -1.5] },
+    { id: 'medium2', size: 'medium', name: 'マットレスの横', pos: [-0.55, 0, 0.2] },
+    { id: 'large1', size: 'large', name: '天窓の下', pos: [-1.85, 0, -2.3] },
   ] },
   { id: 'garden', name: 'ひろい家', price: 3600, size: 9.5, wall: '#eef0e2', floor: '#d6c09b', accent: '#9dbb93', slots: [
     { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(9.5)] },
