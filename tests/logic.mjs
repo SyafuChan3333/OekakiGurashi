@@ -123,6 +123,8 @@ check('和室の置き場所は3つ（壁・小・中）', S.houseSlots(ps).map(
       ];
     });
     check('どのおうちも、置き場所が指す家具と取り付け点がある', !wrong.length, wrong.join('、'));
+    const { SHOP } = await import('../public/js/data.js');
+    check('コンビニの内装の家具は、どれもモデルがある', SHOP.furniture.every(f => MODELS[f.model]), SHOP.furniture.map(f => f.model).join());
   }
   check('どのおうちも、置き場所の名前がかぶらない', HOUSES.every(h => new Set(h.slots.map(x => x.id)).size === h.slots.length));
   const sizes = new Set(HOUSES.flatMap(h => h.slots.map(x => x.size)).filter(x => x !== 'wall'));

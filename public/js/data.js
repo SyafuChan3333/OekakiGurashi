@@ -115,6 +115,18 @@ export const HOUSES = [
     ] },
 ];
 
+// コンビニの内装（設計書 3.14・3.17）。奥の壁の面は z = -2.55。置き場所は持たない（3.12）
+// clerk：店員さんの立つ位置。レジのカウンターの奥の踏み台の上
+export const SHOP = {
+  furniture: [
+    { model: 'drinkFridge', pos: [-1.5, 0, -2.25] }, // 奥の壁ぞいの左
+    { model: 'menuBoard', pos: [0.65, 2.0, -2.55] }, // 店員さんのうしろの壁
+    { model: 'registerCounter', pos: [0.65, 0, -0.95] },
+    { model: 'shopShelf', pos: [-1.55, 0, 0.35], rotY: 90 }, // 相棒の左ななめ手前。冷蔵ケースと直角に、相棒のほうを向く
+  ],
+  clerk: [0.65, 0.25, -1.6],
+};
+
 // カフェの増築（3段階）
 // seats：いま対応しているお客さまのほかに、待っているお客さまの席の数（奥の席に座って、頼みたい種類を吹き出しで出す）
 export const CAFE_LEVELS = [

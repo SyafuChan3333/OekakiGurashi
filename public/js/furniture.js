@@ -275,6 +275,69 @@ export const MODELS = {
       m.anchor('top', 0.2, H, 0);
     },
   },
+  // ---- コンビニ ----
+  // レジのカウンター：手前に緑の帯。上にレジと、ホットスナックのケース。店員さんはこの奥に立つ
+  registerCounter: {
+    blocks: [{ x: -0.45, z: 0, r: 0.45 }, { x: 0.45, z: 0, r: 0.45 }],
+    build(m) {
+      const H = 0.8;
+      m.box(1.5, H, 0.6, '#f3f4ee', 0, H / 2, 0);
+      m.box(1.5, 0.12, 0.02, '#7fae6a', 0, H - 0.2, 0.31);
+      m.box(1.6, 0.05, 0.7, '#d9d4c6', 0, H + 0.025, 0);
+      m.box(0.4, 0.12, 0.34, '#5b5f66', -0.45, H + 0.11, 0.02); // レジ
+      m.box(0.3, 0.2, 0.03, '#2f3b4a', -0.45, H + 0.3, -0.12).rotation.x = -0.35; // レジの画面（店員さんの側を向く）
+      m.box(0.46, 0.36, 0.36, '#f6e3b8', 0.47, H + 0.23, 0); // ホットスナックのケース
+      for (const x of [0.25, 0.69]) m.box(0.03, 0.36, 0.37, '#fbf6ec', x, H + 0.23, 0);
+      m.box(0.47, 0.03, 0.37, '#fbf6ec', 0.47, H + 0.42, 0);
+      for (const [x, c] of [[0.37, '#e9a985'], [0.57, '#f1c45a']]) m.cyl(0.06, 0.06, c, x, H + 0.1, 0.05);
+      m.box(1.3, 0.25, 0.5, '#c8ced2', 0, 0.125, -0.65); // 奥の踏み台（店員さんがカウンターの上に顔を出せるように）
+    },
+  },
+  // 商品の棚：3段に、色とりどりの商品。前（+z）だけに並ぶ薄い棚（両面の棚の半分を、デフォルメとして残した形）
+  shopShelf: {
+    blocks: [{ x: -0.45, z: 0, r: 0.35 }, { x: 0.45, z: 0, r: 0.35 }],
+    build(m) {
+      const colors = ['#e2603f', '#f1c45a', '#5f8fc4', '#c48ab8', '#7fae6a', '#e9a985'], W = 1.4, H = 1.6, D = 0.36;
+      m.box(W, H, 0.04, '#c9b79c', 0, H / 2, -D / 2 + 0.02);
+      for (const s of [-1, 1]) m.box(0.05, H, D, '#b8a68a', s * (W / 2 - 0.025), H / 2, 0);
+      for (let row = 0; row < 3; row++) {
+        const y = 0.1 + row * 0.5;
+        m.box(W - 0.1, 0.04, D, '#e8dcc4', 0, y, 0);
+        for (let i = 0; i < 4; i++) m.box(0.24, 0.3, 0.24, colors[(row * 4 + i) % colors.length], -0.48 + i * 0.32, y + 0.17, 0.02);
+      }
+      m.box(W - 0.1, 0.04, D, '#e8dcc4', 0, H - 0.02, 0);
+    },
+  },
+  // 飲み物の冷蔵ケース（壁ぞい）：ガラスの扉3枚の奥に、びんが並ぶ
+  drinkFridge: {
+    blocks: [{ x: -0.7, z: 0, r: 0.5 }, { x: 0.7, z: 0, r: 0.5 }],
+    build(m) {
+      const W = 2.4, H = 2.1, D = 0.6;
+      m.box(W, 0.25, D, '#e8ecef', 0, 0.125, 0);
+      m.box(W, 0.2, D, '#e8ecef', 0, H - 0.1, 0);
+      m.box(W, H, 0.05, '#dfe6ea', 0, H / 2, -D / 2 + 0.025);
+      m.box(W, 0.06, D, '#fffdf8', 0, H - 0.23, 0); // 中の明かり
+      const bottles = ['#e2603f', '#5f8fc4', '#7fae6a', '#f1c45a', '#c48ab8', '#f3f4ee'];
+      for (let row = 0; row < 4; row++) {
+        m.box(W - 0.1, 0.03, D - 0.1, '#cfd8dc', 0, 0.3 + row * 0.42, 0);
+        for (let i = 0; i < 9; i++) m.cyl(0.07, 0.3, bottles[(i + row * 2) % bottles.length], -W / 2 + 0.2 + i * 0.25, 0.47 + row * 0.42, 0.05);
+      }
+      const glass = new THREE.MeshStandardMaterial({ color: '#dff1f8', roughness: 0.2, transparent: true, opacity: 0.28 });
+      for (const s of [-1, 0, 1]) {
+        m.add(new THREE.Mesh(new THREE.BoxGeometry(W / 3 - 0.04, H - 0.45, 0.02), glass), s * W / 3, 0.25 + (H - 0.45) / 2, D / 2);
+        m.box(0.04, H - 0.45, 0.04, '#c8ced2', s * W / 3 + W / 6 - 0.02, 0.25 + (H - 0.45) / 2, D / 2 + 0.01); // 取っ手
+      }
+      for (const x of [-W / 2, -W / 6, W / 6, W / 2]) m.box(0.05, H, 0.06, '#c8ced2', x, H / 2, D / 2);
+    },
+  },
+  // 店員さんのうしろの壁の、おすすめの札（壁に付ける）
+  menuBoard: {
+    build(m) {
+      m.box(1.5, 0.6, 0.04, '#8a6a48', 0, 0, 0.02);
+      m.box(1.4, 0.5, 0.02, '#fbf6ec', 0, 0, 0.045);
+      for (const [x, c] of [[-0.45, '#e9a985'], [0, '#f1c45a'], [0.45, '#e2603f']]) { m.cyl(0.13, 0.02, c, x, 0.04, 0.06).rotation.x = Math.PI / 2; m.box(0.3, 0.04, 0.01, '#5b4a3e', x, -0.17, 0.06); }
+    },
+  },
 };
 
 // モデルを1つ作る。object：three.js の group、anchor(名前)：取り付け点、blocks：通り抜けない範囲（原点からの位置）
