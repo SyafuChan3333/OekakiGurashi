@@ -36,10 +36,14 @@ export const SLOT_SIZES = {
 // 枠の幅は、高さのこの倍まで（横長の絵が大きくなりすぎないように）
 export const SLOT_WIDE = 1.35;
 // おうちと、その置き場所（設計書 3.12）。置き場所の id はおうちをまたいで同じ名前を使う（引っ越しても、同じ id の場所には同じ物が置かれる）
-// slots の pos：床の置き場所は、枠の下の辺の真ん中 [x, y, z]（y は床や台の高さ）。壁の置き場所は、枠の真ん中
-// tilt：壁の置き場所を、斜めの天井に合わせて倒す角度（屋根裏のロフト）
-// 立体の家具は scene.js（おうちの id ごと）
-const backWall = size => -size / 2 + 0.075;
+// furniture：立体の家具をどこに置くか（設計書 3.17。モデルは furniture.js）
+//   pos：原点を置く位置 [x, y, z]　rotY：向き（度。省いたら 0）　scale：大きさ（省いたら 1）　id：置き場所の at から指す名前（省いたら model と同じ）
+// slots：置き場所
+//   at：家具の上の置き場所は、どの家具（furniture の id）の、どの取り付け点（anchor）か
+//   pos：家具に乗らない置き場所は部屋の座標。床の置き場所は、枠の下の辺の真ん中 [x, y, z]。壁の置き場所は、枠の真ん中
+//   tilt：壁の置き場所を、斜めの天井に合わせて倒す角度（屋根裏のロフト）
+const backWall = size => -size / 2 + 0.075; // 壁の置き場所の枠
+const wallFace = size => -size / 2 + 0.05;  // 奥の壁の面（壁に付ける家具の原点）
 // 屋根裏のロフトの屋根（scene.js の SHELL.loft）：奥の低い壁（軒）から、手前の棟へ上がる斜めの天井。手前の側の屋根は、カメラの側なので作らない
 // eave：軒の高さ　ridge：棟の高さ　ridgeZ：棟の奥行きの位置
 const LOFT = { size: 8.5, eave: 1.3, ridge: 4.4, ridgeZ: 1.0 };
@@ -47,36 +51,68 @@ const loftRoofY = z => LOFT.eave + (LOFT.ridge - LOFT.eave) * (z + LOFT.size / 2
 // 斜めの天井に貼る壁の置き場所の傾き（枠の上を棟の側に倒す。rotation.x）
 const LOFT_TILT = Math.PI / 2 - Math.atan2(LOFT.ridge - LOFT.eave, LOFT.ridgeZ + LOFT.size / 2);
 export const HOUSES = [
-  { id: 'washitsu', name: '和室', price: 0, size: 6, wall: '#e8dcc4', floor: '#c9c08f', accent: '#b9a77c', slots: [
-    { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(6)] },
-    { id: 'small1', size: 'small', name: 'ちゃぶ台の上', pos: [-0.95, 0.36, 1.25] },
-    { id: 'medium1', size: 'medium', name: 'たたみの隅', pos: [1.3, 0, -1.7] },
-  ] },
-  { id: 'atelier', name: 'アトリエ', price: 1200, size: 7.5, wall: '#e9eee6', floor: '#d8c4a2', accent: '#9fb6a5', slots: [
-    { id: 'wall1', size: 'wall', name: '壁', pos: [1.25, 2.05, backWall(7.5)] },
-    { id: 'small1', size: 'small', name: '作業机の上', pos: [0.65, 0.78, -3.05] },
-    { id: 'small2', size: 'small', name: '窓辺', pos: [-0.55, 0.98, -3.55] },
-    { id: 'medium1', size: 'medium', name: 'イーゼルの横', pos: [-0.2, 0, -1.75] },
-    { id: 'large1', size: 'large', name: '窓のそば', pos: [-2.05, 0, -3.05] },
-  ] },
-  { id: 'loft', name: '屋根裏のロフト', price: 2400, size: LOFT.size, wall: '#d9d5e6', floor: '#c8a882', accent: '#8f8fb5', roof: LOFT, slots: [
-    { id: 'wall1', size: 'wall', name: '天井', pos: [1.05, loftRoofY(-2.1) - 0.08, -2.1], tilt: LOFT_TILT },
-    { id: 'small1', size: 'small', name: 'トランクの上', pos: [1.4, 0.5, -3.7] },
-    { id: 'small2', size: 'small', name: '低い棚の上', pos: [-0.9, 0.5, -3.85] },
-    { id: 'medium1', size: 'medium', name: '望遠鏡の横', pos: [0.95, 0, -1.5] },
-    { id: 'medium2', size: 'medium', name: 'マットレスの横', pos: [-0.55, 0, 0.2] },
-    { id: 'large1', size: 'large', name: '天窓の下', pos: [-1.85, 0, -2.3] },
-  ] },
-  { id: 'garden', name: 'ひろい家', price: 3600, size: 9.5, wall: '#eef0e2', floor: '#d6c09b', accent: '#9dbb93', slots: [
-    { id: 'wall1', size: 'wall', name: 'ソファの上の壁', pos: [0.55, 1.7, backWall(9.5)] },
-    { id: 'wall2', size: 'wall', name: '本棚の上の壁', pos: [2.15, 2.25, backWall(9.5)] },
-    { id: 'small1', size: 'small', name: 'コーヒーテーブルの上', pos: [-0.6, 0.52, -4.1] },
-    { id: 'small2', size: 'small', name: '本棚の上', pos: [2.15, 1.3, -4.5] },
-    { id: 'small3', size: 'small', name: 'テーブルの上', pos: [-0.6, 0.74, 1.2] },
-    { id: 'medium1', size: 'medium', name: '窓の前', pos: [-1.25, 0, -3.4] },
-    { id: 'medium2', size: 'medium', name: 'ラグのはし', pos: [1.55, 0, -1.4] },
-    { id: 'large1', size: 'large', name: '窓のそば', pos: [-2.0, 0, -2.8] },
-  ] },
+  { id: 'washitsu', name: '和室', price: 0, size: 6, wall: '#e8dcc4', floor: '#c9c08f', accent: '#b9a77c',
+    furniture: [
+      { model: 'shoji', pos: [1.1, 0, wallFace(6)] },
+      { model: 'fusuma', pos: [-6 / 2 + 0.05, 0, -1.2], rotY: 90 }, // 押し入れ（左の壁）
+      { id: 'table', model: 'chabudai', pos: [-0.95, 0, 1.25] },
+    ],
+    slots: [
+      { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(6)] },
+      { id: 'small1', size: 'small', name: 'ちゃぶ台の上', at: { furniture: 'table', anchor: 'top' } },
+      { id: 'medium1', size: 'medium', name: 'たたみの隅', pos: [1.3, 0, -1.7] },
+    ] },
+  { id: 'atelier', name: 'アトリエ', price: 1200, size: 7.5, wall: '#e9eee6', floor: '#d8c4a2', accent: '#9fb6a5',
+    furniture: [
+      { id: 'window', model: 'atelierWindow', pos: [-1.3, 0, wallFace(7.5)] },
+      { id: 'desk', model: 'workDesk', pos: [1.25, 0, -3.11] },
+      { model: 'easel', pos: [-1.25, 0, -1.49] }, // 窓の前。窓から、横向きにした机1つ分くらい手前
+      { model: 'bust', pos: [1.55, 0, 0.55], rotY: -28.648 }, // 手前の右。少し部屋の真ん中を向く。雰囲気の飾りなので、スマホ縦では右はしで少し切れる
+    ],
+    slots: [
+      { id: 'wall1', size: 'wall', name: '壁', pos: [1.25, 2.05, backWall(7.5)] },
+      { id: 'small1', size: 'small', name: '作業机の上', at: { furniture: 'desk', anchor: 'top' } },
+      { id: 'small2', size: 'small', name: '窓辺', at: { furniture: 'window', anchor: 'sill' } },
+      { id: 'medium1', size: 'medium', name: 'イーゼルの横', pos: [-0.2, 0, -1.75] },
+      { id: 'large1', size: 'large', name: '窓のそば', pos: [-2.05, 0, -3.05] },
+    ] },
+  { id: 'loft', name: '屋根裏のロフト', price: 2400, size: LOFT.size, wall: '#d9d5e6', floor: '#c8a882', accent: '#8f8fb5', roof: LOFT,
+    furniture: [
+      { model: 'telescope', pos: [0.2, 0, -1.1] }, // 天窓の右下
+      { id: 'trunk', model: 'trunk', pos: [1.4, 0, -3.7] },
+      { id: 'shelf', model: 'lowShelf', pos: [-0.9, 0, -3.85] }, // 奥の低い壁ぞい
+      { model: 'mattress', pos: [-1.7, 0, 0.1] },
+    ],
+    slots: [
+      { id: 'wall1', size: 'wall', name: '天井', pos: [1.05, loftRoofY(-2.1) - 0.08, -2.1], tilt: LOFT_TILT },
+      { id: 'small1', size: 'small', name: 'トランクの上', at: { furniture: 'trunk', anchor: 'top' } },
+      { id: 'small2', size: 'small', name: '低い棚の上', at: { furniture: 'shelf', anchor: 'top' } },
+      { id: 'medium1', size: 'medium', name: '望遠鏡の横', pos: [0.95, 0, -1.5] },
+      { id: 'medium2', size: 'medium', name: 'マットレスの横', pos: [-0.55, 0, 0.2] },
+      { id: 'large1', size: 'large', name: '天窓の下', pos: [-1.85, 0, -2.3] },
+    ] },
+  { id: 'garden', name: 'ひろい家', price: 3600, size: 9.5, wall: '#eef0e2', floor: '#d6c09b', accent: '#9dbb93',
+    furniture: [
+      { model: 'gardenWindow', pos: [-1.4, 0, wallFace(9.5)] },
+      { model: 'wallClock', pos: [-1.4, 2.75, wallFace(9.5)] }, // 窓の上
+      { model: 'sofa', pos: [0.55, 0, -4.245] },
+      { id: 'coffee', model: 'coffeeTable', pos: [-0.6, 0, -4.1] }, // ソファの左
+      { model: 'floorLamp', pos: [1.53, 0, -4.45] }, // ソファの右
+      { model: 'rug', pos: [0.4, 0, -1.9] },
+      { id: 'books', model: 'bookshelf', pos: [2.15, 0, -4.5] },
+      { model: 'stairs', pos: [9.5 / 2 - 0.475, 0, -2.9] }, // 奥の壁の右はしにぴったりつける
+      { id: 'dining', model: 'diningSet', pos: [-0.8, 0, 1.2] }, // 手前の左
+    ],
+    slots: [
+      { id: 'wall1', size: 'wall', name: 'ソファの上の壁', pos: [0.55, 1.7, backWall(9.5)] },
+      { id: 'wall2', size: 'wall', name: '本棚の上の壁', pos: [2.15, 2.25, backWall(9.5)] },
+      { id: 'small1', size: 'small', name: 'コーヒーテーブルの上', at: { furniture: 'coffee', anchor: 'top' } },
+      { id: 'small2', size: 'small', name: '本棚の上', at: { furniture: 'books', anchor: 'top' } },
+      { id: 'small3', size: 'small', name: 'テーブルの上', at: { furniture: 'dining', anchor: 'top' } },
+      { id: 'medium1', size: 'medium', name: '窓の前', pos: [-1.25, 0, -3.4] },
+      { id: 'medium2', size: 'medium', name: 'ラグのはし', pos: [1.55, 0, -1.4] },
+      { id: 'large1', size: 'large', name: '窓のそば', pos: [-2.0, 0, -2.8] },
+    ] },
 ];
 
 // カフェの増築（3段階）

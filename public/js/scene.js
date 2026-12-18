@@ -3,6 +3,7 @@
 import * as THREE from './three.js';
 import { onDrag } from './input.js';
 import { SLOT_SIZES, SLOT_WIDE } from './data.js';
+import { buildModel } from './furniture.js';
 
 const texCache = new Map();
 function loadTexture(url) {
@@ -129,212 +130,15 @@ class WallFrame {
   }
 }
 
-// おうちごとの立体の家具（設計書 3.12）。置き場所の位置は data.js の HOUSES.slots と合わせる
-// テーマの家具がないおうちは、共通の家具（窓・ラグ・棚）を置く
-const FURNITURE = {
+// おうちのつくり（床のほかの壁・天井）。ないおうちは、奥の壁と左の壁（plainShell）。家具はここに入れない（furniture.js と data.js の HOUSES の furniture。設計書 3.17）
+const SHELL = {
+  // 和室：たたみのへりと、奥の壁の鴨居（障子の上の横木）
   washitsu(w, house) {
-    const half = house.size / 2;
-    // たたみのへり
+    plainShell(w, house);
     for (const x of [-1, 1]) w.box(0.05, 0.012, house.size, '#7d6a48', x, 0.006, 0);
     for (const z of [-1, 1]) w.box(house.size, 0.012, 0.05, '#7d6a48', 0, 0.006, z);
-    // 障子（奥の壁の右）
-    const sx = 1.1, sy = 1.55, sz = -half + 0.08;
-    w.box(2.0, 1.9, 0.04, '#fbf8ef', sx, sy, sz);
-    for (const dx of [-0.95, -0.475, 0, 0.475, 0.95]) w.box(0.05, 1.9, 0.07, '#b48a5e', sx + dx, sy, sz + 0.01);
-    for (const dy of [-0.93, -0.47, 0, 0.47, 0.93]) w.box(2.0, 0.05, 0.07, '#b48a5e', sx, sy + dy, sz + 0.01);
-    // 鴨居（障子の上の横木）
-    w.box(house.size, 0.1, 0.1, '#9c7650', 0, 2.55, -half + 0.1);
-    // 押し入れ（左の壁）：ふすま2枚
-    const ox = -half + 0.07;
-    w.box(0.04, 1.9, 2.4, '#efe3c8', ox, 1.0, -1.2);
-    w.box(0.06, 1.9, 0.05, '#9c7650', ox + 0.01, 1.0, -1.2);
-    for (const dz of [-0.7, 0.5]) w.box(0.06, 0.18, 0.08, '#7d6a48', ox + 0.02, 1.0, -1.2 + dz * 0.5);
-    // ちゃぶ台（置き場所 small1 の土台）
-    const [cx, , cz] = house.slots.find(sl => sl.id === 'small1').pos;
-    w.cyl(0.6, 0.06, '#9b6b47', cx, 0.33, cz);
-    w.block(cx, cz, 0.6);
-    for (const [dx, dz] of [[0.35, 0.35], [-0.35, 0.35], [0.35, -0.35], [-0.35, -0.35]]) w.box(0.07, 0.3, 0.07, '#7a5236', cx + dx, 0.15, cz + dz);
+    w.box(house.size, 0.1, 0.1, '#9c7650', 0, 2.55, -house.size / 2 + 0.1);
   },
-  atelier(w, house) {
-    const half = house.size / 2, back = -half;
-    const slot = id => house.slots.find(sl => sl.id === id).pos;
-    // 大きな窓（奥の壁の左）と窓辺（置き場所 small2 の土台）
-    const sillY = slot('small2')[1], wx = -1.3, wy = 1.75;
-    w.box(2.0, 1.5, 0.04, '#cfe4ee', wx, wy, back + 0.06);
-    for (const dx of [-1.0, 0, 1.0]) w.box(0.07, 1.56, 0.08, '#fbf6ec', wx + dx, wy, back + 0.08);
-    for (const dy of [-0.75, 0.1, 0.75]) w.box(2.06, 0.07, 0.08, '#fbf6ec', wx, wy + dy, back + 0.08);
-    w.box(2.3, 0.06, 0.4, '#fbf6ec', wx, sillY - 0.03, back + 0.2);
-    // 作業机（奥の壁の右。置き場所 small1 の土台）と、絵の具のびん・筆立て
-    const DW = 2.16, DD = 1.08, dx0 = 1.25, dz0 = back + 0.1 + DD / 2;
-    w.box(DW, 0.06, DD, '#c9a27a', dx0, 0.75, dz0);
-    for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) w.box(0.08, 0.72, 0.08, '#9c7650', dx0 + ex * (DW / 2 - 0.08), 0.36, dz0 + ez * (DD / 2 - 0.08));
-    [['#e8826a', 1.6], ['#8fc6dd', 1.78], ['#f1c45a', 1.96]].forEach(([c, x]) => w.cyl(0.065, 0.14, c, x, 0.85, dz0 - 0.2));
-    w.cyl(0.08, 0.2, '#a6d08f', 1.85, 0.88, dz0 + 0.18);
-    for (const dx of [-0.035, 0.035]) w.box(0.018, 0.34, 0.018, '#7d6a48', 1.85 + dx, 1.08, dz0 + 0.18);
-    for (const s of [-1, 0, 1]) w.block(dx0 + s * 0.7, dz0, 0.5);
-    // イーゼル（窓の前）：前の2本は上で寄り、後ろの1本は下を後ろに開いて上で前の2本に寄りかかる。足元に絵の具よけの布
-    const ex = -1.25, ez = back + 0.1 + DW; // 窓から、横向きにした机1つ分くらい手前
-    w.box(1.1, 0.01, 0.9, '#efe8da', ex, 0.005, ez - 0.05);
-    for (const [c, x, z] of [['#e8826a', -0.3, 0.25], ['#8fc6dd', 0.28, 0.05], ['#f1c45a', 0.1, 0.32]]) w.cyl(0.06, 0.012, c, ex + x, 0.012, ez + z);
-    for (const s of [-1, 1]) w.box(0.06, 1.78, 0.06, '#b48a5e', ex + s * 0.2, 0.88, ez).rotation.z = s * 0.16;
-    w.box(0.06, 1.7, 0.06, '#b48a5e', ex, 0.8, ez - 0.28).rotation.x = 0.32;
-    w.box(0.5, 0.05, 0.05, '#b48a5e', ex, 0.5, ez); // 前の足をつなぐ横木
-    w.box(0.84, 0.05, 0.14, '#9c7650', ex, 0.9, ez + 0.12); // キャンバスを載せる棚
-    w.box(0.8, 0.62, 0.04, '#fbf8ef', ex, 1.24, ez + 0.11); // キャンバス（後ろの足と重ならないよう、前の足より手前）
-    w.box(0.14, 0.06, 0.1, '#9c7650', ex, 1.58, ez + 0.09); // 上の押さえ
-    w.block(ex, ez - 0.1, 0.45);
-    // 石膏の胸像（手前の右）：台の上に、肩・首・頭。少し部屋の真ん中を向く
-    const bust = new THREE.Group(), plaster = new THREE.MeshStandardMaterial({ color: '#f3efe6', roughness: 0.9 });
-    const part = (geo, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, plaster); m.position.set(x, y, z); m.scale.set(sx, sy, sz); bust.add(m); return m; };
-    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.7, 0.34), new THREE.MeshStandardMaterial({ color: '#d9c9a8', roughness: 1 }));
-    stand.position.y = 0.35; bust.add(stand);
-    part(new THREE.BoxGeometry(0.4, 0.04, 0.4), 0, 0.72, 0);
-    part(new THREE.CylinderGeometry(0.1, 0.13, 0.08, 24), 0, 0.78, 0); // 胸像の台座
-    part(new THREE.SphereGeometry(0.2, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.82, 0, 1.15, 1.0, 0.62); // 肩と胸（下を平らに切った半球）
-    part(new THREE.CylinderGeometry(0.065, 0.075, 0.16, 16), 0, 1.06, 0);
-    part(new THREE.SphereGeometry(0.13, 24, 16), 0, 1.25, 0.01, 0.88, 1.12, 1); // 頭
-    part(new THREE.BoxGeometry(0.035, 0.07, 0.06), 0, 1.24, 0.13).rotation.x = -0.25; // 鼻
-    part(new THREE.SphereGeometry(0.11, 16, 12), 0, 1.31, -0.03, 1, 0.72, 1); // 髪のまとまり
-    // 部屋の雰囲気を出す飾りなので、スマホ縦では右はしで少し切れるくらいに寄せる
-    const bx = 1.55, bz = 0.55;
-    bust.position.set(bx, 0, bz); bust.rotation.y = -0.5;
-    w.stage.add(bust);
-    w.block(bx, bz, 0.3);
-  },
-  loft(w, house) {
-    const slot = id => house.slots.find(sl => sl.id === id).pos;
-    const mat = color => new THREE.MeshStandardMaterial({ color, roughness: 1 });
-    // a から b へのびる棒（r0 が a の側、r1 が b の側の太さ）
-    const rod = (a, b, r0, r1, color) => {
-      const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, d.length(), 16), mat(color));
-      m.position.copy(a).addScaledVector(d, 0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-      w.stage.add(m);
-      return m;
-    };
-    // 天窓（斜めの天井。カメラのほうを向いた面に、ガラスと枠）。ガラスの色は時間帯で変わる
-    const roof = w.roof, sky = LOFT_SKYLIGHT, u = (sky.z - roof.position.z) / Math.cos(roof.rotation.x);
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 1.4), new THREE.MeshBasicMaterial({ color: (TIME_LIGHT[w.time] || TIME_LIGHT[1]).glass }));
-    glass.position.set(sky.x, -0.06, u); roof.add(glass);
-    for (const [fw, fd, dx, du] of [[1.24, 0.08, 0, -0.72], [1.24, 0.08, 0, 0.72], [0.08, 1.52, -0.58, 0], [0.08, 1.52, 0.58, 0], [1.1, 0.05, 0, 0]]) {
-      const f = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.06, fd), mat('#fbf6ec'));
-      f.position.set(sky.x + dx, -0.09, u + du); roof.add(f);
-    }
-    roof.updateMatrixWorld();
-    const skyPos = new THREE.Vector3(sky.x, -0.06, u).applyMatrix4(roof.matrixWorld);
-    // 天窓から差す光：天窓から床へのうすい光の筋と、床の光のだまり
-    const floorPos = new THREE.Vector3(skyPos.x + 0.2, 0.004, skyPos.z + 0.7);
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.2), new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: 0.45, depthWrite: false }));
-    patch.rotation.x = -Math.PI / 2; patch.position.copy(floorPos); w.stage.add(patch);
-    const beamDir = new THREE.Vector3().subVectors(floorPos, skyPos);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, beamDir.length(), 4, 1, true), new THREE.MeshBasicMaterial({ color: '#fff3c8', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
-    beam.position.copy(skyPos).addScaledVector(beamDir, 0.5);
-    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), beamDir.normalize());
-    beam.rotateY(Math.PI / 4);
-    w.stage.add(beam);
-    // 望遠鏡（天窓の右下）：三脚の上に、天窓のほうを向いた筒
-    const tx = 0.2, tz = -1.1, top = new THREE.Vector3(tx, 1.0, tz);
-    for (const a of [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]) rod(top, new THREE.Vector3(tx + Math.cos(a) * 0.38, 0, tz + Math.sin(a) * 0.38), 0.03, 0.025, '#9c7650');
-    w.box(0.14, 0.1, 0.14, '#5b4a3e', tx, 1.03, tz);
-    const c = new THREE.Vector3(tx, 1.15, tz), dir = skyPos.clone().sub(c).normalize();
-    rod(c.clone().addScaledVector(dir, -0.4), c.clone().addScaledVector(dir, 0.5), 0.06, 0.1, '#3f5a7a'); // 筒（先が太い）
-    rod(c.clone().addScaledVector(dir, 0.42), c.clone().addScaledVector(dir, 0.52), 0.11, 0.11, '#d9b45a'); // 筒の先の金の輪
-    rod(c.clone().addScaledVector(dir, -0.55), c.clone().addScaledVector(dir, -0.4), 0.03, 0.03, '#2f3b4a'); // のぞく口
-    w.block(tx, tz, 0.4);
-    // 古いトランク（奥の右。置き場所 small1 の土台）：本体・ふた・金具
-    const [kx, ky, kz] = slot('small1');
-    w.box(0.9, ky - 0.1, 0.5, '#a0603a', kx, (ky - 0.1) / 2, kz);
-    w.box(0.94, 0.1, 0.54, '#7d4a2c', kx, ky - 0.05, kz);
-    for (const s of [-1, 1]) w.box(0.06, ky + 0.01, 0.55, '#d9b45a', kx + s * 0.27, ky / 2, kz);
-    w.box(0.1, 0.1, 0.03, '#d9b45a', kx, ky - 0.14, kz + 0.27);
-    w.block(kx, kz, 0.5);
-    // 低い棚（奥の低い壁ぞい。置き場所 small2 の土台）：板の箱に、本を並べる
-    const [lx, ly, lz] = slot('small2'), SW = 1.3, SD = 0.45;
-    w.box(SW, 0.04, SD, '#b48a5e', lx, ly - 0.02, lz);
-    w.box(SW, 0.04, SD, '#b48a5e', lx, 0.02, lz);
-    w.box(SW, 0.04, SD, '#b48a5e', lx, ly / 2, lz);
-    for (const s of [-1, 1]) w.box(0.04, ly, SD, '#9c7650', lx + s * (SW / 2 - 0.02), ly / 2, lz);
-    w.box(SW, ly, 0.03, '#9c7650', lx, ly / 2, lz - SD / 2 + 0.015);
-    [['#e8826a', 0.18], ['#8fc6dd', 0.2], ['#f1c45a', 0.16], ['#a6d08f', 0.19]].forEach(([col, h], i) => w.box(0.08, h, 0.3, col, lx - 0.5 + i * 0.1, 0.04 + h / 2, lz + 0.02));
-    w.box(0.3, 0.08, 0.3, '#c8b4d6', lx + 0.35, ly / 2 + 0.06, lz + 0.02);
-    w.block(lx, lz, 0.6);
-    // マットレス（手前の左）と毛布・クッション
-    const mx = -1.7, mz = 0.1;
-    w.box(1.2, 0.16, 1.8, '#f3ead9', mx, 0.08, mz);
-    w.box(1.24, 0.06, 1.0, '#9fa6d6', mx, 0.18, mz + 0.4);
-    for (const [cx, col] of [[-0.25, '#f1c45a'], [0.25, '#e8a6a0']]) {
-      const cu = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 12), mat(col));
-      cu.position.set(mx + cx, 0.26, mz - 0.6); cu.scale.set(1, 0.45, 0.75); w.stage.add(cu);
-    }
-    w.block(mx, mz, 0.8);
-  },
-  garden(w, house) {
-    const half = house.size / 2, back = -half;
-    const slot = id => house.slots.find(sl => sl.id === id).pos;
-    // 掃き出し窓（奥の壁の左）：床までのガラス戸2枚。外に芝生と空が見える。空の色は時間帯で変わる。両わきにカーテン、上に時計
-    const wx = -1.4, WW = 2.0, WH = 2.05, gz = back + 0.06;
-    w.box(WW, WH - 0.55, 0.02, (TIME_LIGHT[w.time] || TIME_LIGHT[1]).glass, wx, 0.55 + (WH - 0.55) / 2, gz);
-    w.box(WW, 0.55, 0.02, '#a9cf8f', wx, 0.275, gz);
-    for (const dx of [-WW / 2, 0, WW / 2]) w.box(0.07, WH + 0.04, 0.08, '#fbf6ec', wx + dx, WH / 2, gz + 0.02);
-    for (const y of [0.02, WH]) w.box(WW + 0.07, 0.07, 0.08, '#fbf6ec', wx, y, gz + 0.02);
-    for (const s of [-1, 1]) w.box(0.32, WH + 0.25, 0.1, '#f3ead9', wx + s * (WW / 2 + 0.2), (WH + 0.25) / 2, back + 0.14);
-    w.box(WW + 0.9, 0.05, 0.06, '#b48a5e', wx, WH + 0.25, back + 0.12); // カーテンレール
-    w.wallClock(wx, 2.75, back + 0.06);
-    // ソファ（奥の壁ぞい）：座面・背もたれ・ひじかけ。左にコーヒーテーブル、右にフロアランプ
-    const sx = 0.55, SW = 1.7, SD = 0.85, sz = back + 0.08 + SD / 2, seat = 0.44;
-    w.box(SW, seat, SD, '#e8b8a0', sx, seat / 2, sz);
-    w.box(SW, 0.85, 0.22, '#dca58c', sx, 0.425, back + 0.08 + 0.11);
-    for (const s of [-1, 1]) w.box(0.18, 0.6, SD, '#dca58c', sx + s * (SW / 2 - 0.09), 0.3, sz);
-    w.block(sx, sz, 0.75);
-    // コーヒーテーブル（ソファの左。置き場所 small1 の土台）：丸い天板に1本脚
-    const [cx, cy, cz] = slot('small1');
-    w.cyl(0.26, 0.04, '#c9a27a', cx, cy - 0.02, cz); w.cyl(0.04, cy - 0.04, '#9c7650', cx, (cy - 0.04) / 2, cz); w.cyl(0.17, 0.03, '#9c7650', cx, 0.015, cz);
-    w.block(cx, cz, 0.28);
-    const lx = 1.53, lz = back + 0.3;
-    w.cyl(0.15, 0.04, '#5b4a3e', lx, 0.02, lz); w.cyl(0.025, 1.5, '#5b4a3e', lx, 0.77, lz);
-    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 0.3, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#fff1cf', roughness: 1, side: THREE.DoubleSide, emissive: '#fff1cf', emissiveIntensity: 0.35 }));
-    shade.position.set(lx, 1.6, lz); w.stage.add(shade);
-    // ラグ（部屋のまんなか）
-    w.cyl(1.4, 0.02, '#d7e3c8', 0.4, 0.01, -1.9);
-    // 本棚（奥の壁の右。置き場所 small2 の土台）：3段に本を並べる
-    const [bx, by, bz] = slot('small2'), BW = 1.0, BD = 0.4;
-    for (const s of [-1, 1]) w.box(0.04, by, BD, '#9c7650', bx + s * (BW / 2 - 0.02), by / 2, bz);
-    w.box(BW, by, 0.03, '#9c7650', bx, by / 2, bz - BD / 2 + 0.015);
-    const BOOKS = ['#e8826a', '#8fc6dd', '#f1c45a', '#a6d08f', '#c8b4d6', '#e8a6a0'];
-    for (const [i, y] of [0.02, by / 3, by * 2 / 3, by - 0.02].entries()) {
-      w.box(BW, 0.04, BD, '#b48a5e', bx, y, bz);
-      if (i === 3) continue;
-      let x = bx - BW / 2 + 0.08;
-      for (let k = 0; k < 6 - i; k++) { const h = 0.22 + ((k * 7 + i * 3) % 5) * 0.02; w.box(0.08, h, 0.26, BOOKS[(k + i * 2) % BOOKS.length], x + 0.04, y + 0.02 + h / 2, bz + 0.02); x += 0.11; }
-    }
-    w.block(bx, bz, 0.55);
-    // 2階への階段（奥の壁の右はしにぴったりつける。手前から奥へ上がる）：段・踏み板・部屋の側の手すり
-    const N = 12, RUN = 0.3, RISE = 0.24, STW = 0.95, stx = half - STW / 2, z0 = back + 0.05 + N * RUN, top = N * RISE;
-    for (let i = 0; i < N; i++) {
-      const h = (i + 1) * RISE, z = z0 - (i + 0.5) * RUN;
-      w.box(STW, h, RUN, '#c9a27a', stx, h / 2, z);
-      w.box(STW + 0.02, 0.04, RUN + 0.01, '#e2c9a6', stx, h - 0.02, z);
-    }
-    const hx = stx - STW / 2 + 0.03; // 手すりは部屋の側のへり
-    for (let i = 1; i < N; i += 2) w.box(0.04, 0.8, 0.04, '#fbf6ec', hx, (i + 1) * RISE + 0.4, z0 - (i + 0.5) * RUN);
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, Math.hypot(N * RUN, N * RISE)), new THREE.MeshStandardMaterial({ color: '#9c7650', roughness: 1 }));
-    rail.position.set(hx, (RISE + top) / 2 + 0.8, z0 - N * RUN / 2); rail.rotation.x = Math.atan2(N * RISE, N * RUN); w.stage.add(rail);
-    for (let z = z0 - RUN; z > z0 - N * RUN; z -= 0.6) w.block(stx, z, 0.5);
-    // ダイニング（手前の左。置き場所 small3 の土台）：テーブルと椅子2脚
-    const [, ty, tz] = slot('small3'), tx = -0.8, TW = 1.0, TD = 0.7;
-    w.box(TW, 0.05, TD, '#c9a27a', tx, ty - 0.025, tz);
-    for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) w.box(0.06, ty - 0.05, 0.06, '#9c7650', tx + ex * (TW / 2 - 0.08), (ty - 0.05) / 2, tz + ez * (TD / 2 - 0.08));
-    for (const s of [-1, 1]) {
-      const cx = tx + s * (TW / 2 + 0.3);
-      w.box(0.42, 0.05, 0.42, '#b48a5e', cx, 0.45, tz);
-      for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) w.box(0.04, 0.45, 0.04, '#9c7650', cx + ex * 0.18, 0.225, tz + ez * 0.18);
-      w.box(0.05, 0.5, 0.42, '#b48a5e', cx + s * 0.19, 0.72, tz); // 背もたれ（テーブルの外がわ）
-    }
-    w.block(tx, tz, 0.7); w.block(tx - TW / 2 - 0.3, tz, 0.3); w.block(tx + TW / 2 + 0.3, tz, 0.3);
-  },
-};
-// おうちのつくり（床のほかの壁・天井）。ないおうちは、奥の壁と左の壁（plainShell）
-const SHELL = {
   // 屋根裏のロフト：屋根を横から切った形。奥は低い壁（軒）で、そこから手前へ上がる斜めの天井に梁。左右は三角の壁。手前の屋根はカメラの側なので作らない
   loft(w, house) {
     const s = house.size, half = s / 2, { eave, ridge, ridgeZ } = house.roof;
@@ -358,8 +162,27 @@ const SHELL = {
       r.position.set(x, -0.1, 0); roof.add(r);
     }
     w.stage.add(roof);
-    w.roof = roof;
     w.box(s, 0.16, 0.16, '#a07a55', 0, ridge - 0.12, ridgeZ); // 棟木
+    // 天窓（斜めの天井。カメラのほうを向いた面に、ガラスと枠）。ガラスの色は時間帯で変わる（部分の名前 glass）
+    const sky = LOFT_SKYLIGHT, u = (sky.z - roof.position.z) / Math.cos(roof.rotation.x);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 1.4), new THREE.MeshBasicMaterial());
+    glass.name = 'glass'; glass.position.set(sky.x, -0.06, u); roof.add(glass);
+    for (const [fw, fd, dx, du] of [[1.24, 0.08, 0, -0.72], [1.24, 0.08, 0, 0.72], [0.08, 1.52, -0.58, 0], [0.08, 1.52, 0.58, 0], [1.1, 0.05, 0, 0]]) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.06, fd), new THREE.MeshStandardMaterial({ color: '#fbf6ec', roughness: 1 }));
+      f.position.set(sky.x + dx, -0.09, u + du); roof.add(f);
+    }
+    roof.updateMatrixWorld();
+    const skyPos = new THREE.Vector3(sky.x, -0.06, u).applyMatrix4(roof.matrixWorld);
+    // 天窓から差す光：天窓から床へのうすい光の筋と、床の光のだまり
+    const floorPos = new THREE.Vector3(skyPos.x + 0.2, 0.004, skyPos.z + 0.7);
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.2), new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: 0.45, depthWrite: false }));
+    patch.rotation.x = -Math.PI / 2; patch.position.copy(floorPos); w.stage.add(patch);
+    const beamDir = new THREE.Vector3().subVectors(floorPos, skyPos);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, beamDir.length(), 4, 1, true), new THREE.MeshBasicMaterial({ color: '#fff3c8', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.copy(skyPos).addScaledVector(beamDir, 0.5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), beamDir.normalize());
+    beam.rotateY(Math.PI / 4);
+    w.stage.add(beam);
   },
 };
 function plainShell(w, house) {
@@ -368,20 +191,12 @@ function plainShell(w, house) {
   w.box(0.1, 3.2, s, house.wall, -half, 1.6, 0);
   w.box(s, 0.25, 0.12, house.accent, 0, 0.12, -half + 0.08);
 }
-// 屋根裏のロフトの梁の位置（x）と、天窓の位置（x と、床の上での奥行き z）。屋根の形は data.js の HOUSES（roof）
-// 時計の針が指す時刻（時間帯ごと。8.5 は 8時半）。TIME_LIGHT と同じ並び（朝・昼・夕方）
+// 時計の針（部分の名前 hour_hand・minute_hand）が指す時刻（時間帯ごと。8.5 は 8時半）。TIME_LIGHT と同じ並び（朝・昼・夕方）
 const CLOCK_HOURS = [8, 12.5, 17];
+// 屋根裏のロフトの梁の位置（x）と、天窓の位置（x と、床の上での奥行き z）。屋根の形は data.js の HOUSES（roof）
 const LOFT_RAFTERS = [-2.9, -0.15, 2.4];
 const LOFT_SKYLIGHT = { x: -1.3, z: -1.9 };
-function plainFurniture(w, house) {
-  const s = house.size, half = s / 2;
-  w.box(1.8, 1.3, 0.06, '#dbe8ef', 1.1, 1.8, -half + 0.08);
-  w.box(1.95, 0.08, 0.1, '#fbf6ec', 1.1, 1.13, -half + 0.1);
-  w.cyl(0.6, 0.18, '#c8b4d6', -half + 1.3, 0.09, half - 1.6);
-  w.box(1.1, 0.5, 0.7, house.accent, half - 1.2, 0.25, -half + 1.0);
-  w.block(half - 1.2, -half + 1.0, 0.6);
-}
-// 時間帯ごとの光（設計書 3.7）：空の光・日ざしの色と強さ、おへやの背景に混ぜる色、窓のガラスの色（屋根裏のロフトの天窓）
+// 時間帯ごとの光（設計書 3.7）：空の光・日ざしの色と強さ、おへやの背景に混ぜる色、窓のガラスの色（部分の名前 glass）
 const TIME_LIGHT = [
   { sky: '#f2f6ff', hemi: 2.25, sun: '#ffffff', sunI: 1.1, tint: '#dfe9f2', mix: 0.12, glass: '#d6e9f5' }, // 朝：すこし青みのある、すっきりした光
   { sky: '#fff8ee', hemi: 2.2, sun: '#ffffff', sunI: 1.2, tint: '#ffffff', mix: 0, glass: '#bfe0f5' }, // 昼：いままでの光
@@ -529,17 +344,6 @@ export class World {
     this.stage.add(m);
     return m;
   }
-  // 壁掛けの時計（壁の手前の面 z に貼る）。針は時間帯の時刻（CLOCK_HOURS）を指す
-  wallClock(x, y, z) {
-    const face = this.cyl(0.22, 0.05, '#fbf6ec', x, y, z + 0.04); face.rotation.x = Math.PI / 2;
-    const rim = this.cyl(0.25, 0.04, '#9c7650', x, y, z + 0.02); rim.rotation.x = Math.PI / 2;
-    const t = CLOCK_HOURS[this.time] ?? CLOCK_HOURS[1], hand = (len, wd, turn) => {
-      const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(wd, len, 0.015), new THREE.MeshStandardMaterial({ color: '#5b4a3e', roughness: 1 }));
-      m.position.y = len / 2; g.add(m); g.position.set(x, y, z + 0.075); g.rotation.z = -turn * Math.PI * 2; this.stage.add(g);
-    };
-    hand(0.12, 0.03, (t % 12) / 12); // 短い針
-    hand(0.18, 0.02, t % 1); // 長い針
-  }
   cyl(r, h, color, x, y, z) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 32), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
     m.position.set(x, y, z);
@@ -568,10 +372,11 @@ export class World {
     this.scene.background = new THREE.Color(house.wall).lerp(new THREE.Color(TIME_LIGHT[this.time].tint), TIME_LIGHT[this.time].mix);
     this.box(s, 0.1, s, house.floor, 0, -0.05, 0);
     (SHELL[house.id] || plainShell)(this, house);
-    (FURNITURE[house.id] || plainFurniture)(this, house);
-    // 置き場所：枠を用意して、置いている絵を貼る
+    const placed = this.placeFurniture(house.furniture || []);
+    this.applyTime();
+    // 置き場所：枠を用意して、置いている絵を貼る。家具の上の置き場所は、その家具の取り付け点の位置
     for (const slot of house.slots) {
-      const { h } = SLOT_SIZES[slot.size], [x, y, z] = slot.pos;
+      const { h } = SLOT_SIZES[slot.size], [x, y, z] = slot.at ? placed.get(slot.at.furniture).anchor(slot.at.anchor).getWorldPosition(new THREE.Vector3()).toArray() : slot.pos;
       if (slot.size === 'wall') {
         const f = new WallFrame(h, h * SLOT_WIDE);
         f.group.position.set(x, y, z);
@@ -593,6 +398,29 @@ export class World {
     this.camBase = { pos: new THREE.Vector3(0, 2.6, s * 0.95), look: new THREE.Vector3(0, 0.8, -0.2) };
     this.petPos.set(0, 0, 0.3);
     this.petTarget.copy(this.petPos);
+  }
+  // 立体の家具を置く（設計書 3.17）。list は data.js の HOUSES の furniture。置いた家具を id ごとに返す（置き場所の at から使う）
+  placeFurniture(list) {
+    const placed = new Map();
+    for (const f of list) {
+      const m = buildModel(f.model), o = m.object, rot = THREE.MathUtils.degToRad(f.rotY || 0), k = f.scale ?? 1, [px, py, pz] = f.pos;
+      o.position.set(px, py, pz); o.rotation.y = rot; o.scale.setScalar(k);
+      this.stage.add(o);
+      o.updateMatrixWorld(true);
+      // 通り抜けない範囲を、置いた向き・大きさに合わせて床の上に移す
+      for (const { x, z, r } of m.blocks) this.block(px + k * (x * Math.cos(rot) + z * Math.sin(rot)), pz + k * (-x * Math.sin(rot) + z * Math.cos(rot)), r * k);
+      placed.set(f.id || f.model, m);
+    }
+    return placed;
+  }
+  // 時間帯に合わせて、名前の付いた部分を変える（窓のガラスの色、時計の針）。家具のモデルの中身は知らなくてよい
+  applyTime() {
+    const L = TIME_LIGHT[this.time] || TIME_LIGHT[1], t = CLOCK_HOURS[this.time] ?? CLOCK_HOURS[1];
+    this.stage.traverse(o => {
+      if (o.name === 'glass') o.material.color.set(L.glass);
+      if (o.name === 'hour_hand') o.rotation.z = -((t % 12) / 12) * Math.PI * 2;
+      if (o.name === 'minute_hand') o.rotation.z = -(t % 1) * Math.PI * 2;
+    });
   }
   // 置き場所の絵を置き直す（decor は showRoom と同じ形）。いまのおへやにない置き場所は飛ばす
   setDecor(decor) {

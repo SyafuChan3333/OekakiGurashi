@@ -105,6 +105,25 @@ check('和室の置き場所は3つ（壁・小・中）', S.houseSlots(ps).map(
   check('屋根裏のロフトの置き場所は6つ（壁・小2・中2・大）', S.houseSlots(ps, loft).map(x => x.size).sort().join() === 'large,medium,medium,small,small,wall');
   const garden = HOUSES.find(h => h.id === 'garden');
   check('ひろい家の置き場所は8つ（壁2・小3・中2・大）', S.houseSlots(ps, garden).map(x => x.size).sort().join() === 'large,medium,medium,small,small,small,wall,wall');
+  {
+    // 立体の家具（設計書 3.17）：モデルは約束した取り付け点・部分をぜんぶ持つ。置き場所の at は、その部屋にある家具の取り付け点を指す
+    const { MODELS, buildModel } = await import('../public/js/furniture.js');
+    const bad = Object.entries(MODELS).flatMap(([id, m]) => {
+      const { object, anchor } = buildModel(id);
+      return [...(m.anchors || []).filter(a => !anchor(a)).map(a => `${id} の取り付け点 ${a}`), ...(m.parts || []).filter(n => !object.getObjectByName(n)).map(n => `${id} の部分 ${n}`)];
+    });
+    check('どの家具のモデルも、約束した取り付け点と部分を持っている', !bad.length, bad.join('、'));
+    const wrong = HOUSES.flatMap(h => {
+      const ids = (h.furniture || []).map(f => f.id || f.model), byId = new Map((h.furniture || []).map(f => [f.id || f.model, f]));
+      return [
+        ...(h.furniture || []).filter(f => !MODELS[f.model]).map(f => `${h.id}：モデル ${f.model} がない`),
+        ...(new Set(ids).size !== ids.length ? [`${h.id}：家具の id がかぶっている`] : []),
+        ...h.slots.filter(sl => !!sl.at === !!sl.pos).map(sl => `${h.id}：${sl.id} は at か pos のどちらか1つ`),
+        ...h.slots.filter(sl => sl.at && !(MODELS[byId.get(sl.at.furniture)?.model]?.anchors || []).includes(sl.at.anchor)).map(sl => `${h.id}：${sl.id} の at が指す取り付け点がない`),
+      ];
+    });
+    check('どのおうちも、置き場所が指す家具と取り付け点がある', !wrong.length, wrong.join('、'));
+  }
   check('どのおうちも、置き場所の名前がかぶらない', HOUSES.every(h => new Set(h.slots.map(x => x.id)).size === h.slots.length));
   const sizes = new Set(HOUSES.flatMap(h => h.slots.map(x => x.size)).filter(x => x !== 'wall'));
   check('おうちにある床や台の置き場所の大きさには、どれも魔法のペンの絵がある', [...sizes].every(z => PEN.decor.some(d => d.size === z)), [...sizes].join());
