@@ -293,17 +293,17 @@ export const MODELS = {
       m.box(1.3, 0.25, 0.5, '#c8ced2', 0, 0.125, -0.65); // 奥の踏み台（店員さんがカウンターの上に顔を出せるように）
     },
   },
-  // 商品の棚（ゴンドラ）：まんなかの仕切りの両がわに、3段ずつ色とりどりの商品。どちら向きに置いても商品が見える
+  // 商品の棚：3段に、色とりどりの商品。前（+z）だけに並ぶ薄い棚（両面の棚の半分を、デフォルメとして残した形）
   shopShelf: {
-    blocks: [{ x: -0.45, z: 0, r: 0.45 }, { x: 0.45, z: 0, r: 0.45 }],
+    blocks: [{ x: -0.45, z: 0, r: 0.35 }, { x: 0.45, z: 0, r: 0.35 }],
     build(m) {
-      const colors = ['#e2603f', '#f1c45a', '#5f8fc4', '#c48ab8', '#7fae6a', '#e9a985'], W = 1.4, H = 1.6, D = 0.8;
-      m.box(W, H, 0.04, '#c9b79c', 0, H / 2, 0);
+      const colors = ['#e2603f', '#f1c45a', '#5f8fc4', '#c48ab8', '#7fae6a', '#e9a985'], W = 1.4, H = 1.6, D = 0.36;
+      m.box(W, H, 0.04, '#c9b79c', 0, H / 2, -D / 2 + 0.02);
       for (const s of [-1, 1]) m.box(0.05, H, D, '#b8a68a', s * (W / 2 - 0.025), H / 2, 0);
-      for (const side of [-1, 1]) for (let row = 0; row < 3; row++) {
+      for (let row = 0; row < 3; row++) {
         const y = 0.1 + row * 0.5;
-        if (side > 0) m.box(W - 0.1, 0.04, D, '#e8dcc4', 0, y, 0);
-        for (let i = 0; i < 4; i++) m.box(0.24, 0.3, 0.24, colors[(row * 4 + i + (side > 0 ? 0 : 3)) % colors.length], -0.48 + i * 0.32, y + 0.17, side * 0.2);
+        m.box(W - 0.1, 0.04, D, '#e8dcc4', 0, y, 0);
+        for (let i = 0; i < 4; i++) m.box(0.24, 0.3, 0.24, colors[(row * 4 + i) % colors.length], -0.48 + i * 0.32, y + 0.17, 0.02);
       }
       m.box(W - 0.1, 0.04, D, '#e8dcc4', 0, H - 0.02, 0);
     },
