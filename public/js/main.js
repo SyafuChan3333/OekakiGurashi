@@ -156,6 +156,8 @@ function renderHUD() {
   $('#mode-chip').hidden = state.mode !== 'harahara';
   // おやすみは、おへやにいるときだけ。おでかけ中は、いまいる場所と「おうちに帰る」（設計書 3.7）
   $('#sleep-btn').hidden = !state.started || page !== 'room';
+  // 夕方（もうおでかけできない）は、おやすみのボタンを月の色でふんわり光らせて、次はこれを押すと伝える
+  $('#sleep-btn').classList.toggle('bedtime', state.started && !S.canGoOut(state));
   $('#place-bar').hidden = !OUTINGS[page];
   $('#place-name').textContent = page === 'walk' && walk.w ? `おさんぽ・${walk.w.name}` : OUTINGS[page] || '';
   // おさんぽ：家の前では「おへやにもどる」（回数を使わない）。歩いている間と分かれ道では出さない

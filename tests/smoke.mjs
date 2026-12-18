@@ -78,6 +78,7 @@ try {
 
   // カフェ：最初のお客さまは甘いもの。魔法のペンで新しく描いて、作って（飾る）、出す
   check(r, '朝は、日数の横に「朝」と出て、おやすみのボタンがある', (await page.textContent('#day')).endsWith('・朝') && await page.locator('#sleep-btn:not([hidden])').count());
+  check(r, '朝は、おやすみのボタンは光らない', !(await page.locator('#sleep-btn.bedtime').count()));
   check(r, 'おへやに場所の切り替えのタブはない（おでかけから行く）', !(await page.locator('[data-page]').count()) && await page.locator('[data-a="outing"]').count());
   await goOut('cafe'); await wait(500); // 待つ：カフェの3Dを作り直し、お客さまが並ぶ（暫定：秒数）
   await waitForPage(page, loaded, 'hinatabokko.mp3'); // 待つ：おでかけの BGM の読み込みが始まる
@@ -152,6 +153,7 @@ try {
   // 見本を見せる：ポスターを、紙に描いた絵の写真から描いてもらう（設計書 2.5）
   await goHome();
   check(r, 'コンビニから帰ると、夕方になる', (await page.textContent('#day')).endsWith('・夕方'));
+  check(r, '夕方は、おやすみのボタンが月の色で光る', await page.locator('#sleep-btn.bedtime').count());
   await page.click('[data-a="outing"]'); await page.locator('#bubble-pet', { hasText: 'また明日' }).waitFor(); // 待つ：相棒が「また明日ね」と言う
   check(r, '夕方はおでかけできず、相棒が「また明日ね」と言う', !(await page.locator('#modal-root:not([hidden])').count()));
   await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="wall1"]'); // 待つ：お部屋（模様替え）のポップアップが開く
