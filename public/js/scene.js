@@ -130,7 +130,7 @@ class WallFrame {
 }
 
 // おうちごとの立体の家具（設計書 3.12）。置き場所の位置は data.js の HOUSES.slots と合わせる
-// まだテーマの家具がないおうちは、共通の家具（窓・ラグ・棚）を置く
+// テーマの家具がないおうちは、共通の家具（窓・ラグ・棚）を置く
 const FURNITURE = {
   washitsu(w, house) {
     const half = house.size / 2;
@@ -267,6 +267,43 @@ const FURNITURE = {
       cu.position.set(mx + cx, 0.26, mz - 0.6); cu.scale.set(1, 0.45, 0.75); w.stage.add(cu);
     }
     w.block(mx, mz, 0.8);
+  },
+  garden(w, house) {
+    const half = house.size / 2, back = -half;
+    const slot = id => house.slots.find(sl => sl.id === id).pos;
+    // 掃き出し窓（奥の壁の左）：床までのガラス戸2枚。外に芝生と空が見える。空の色は時間帯で変わる。両わきにカーテン
+    const wx = -1.4, WW = 2.0, WH = 2.05, gz = back + 0.06;
+    w.box(WW, WH - 0.55, 0.02, (TIME_LIGHT[w.time] || TIME_LIGHT[1]).glass, wx, 0.55 + (WH - 0.55) / 2, gz);
+    w.box(WW, 0.55, 0.02, '#a9cf8f', wx, 0.275, gz);
+    for (const dx of [-WW / 2, 0, WW / 2]) w.box(0.07, WH + 0.04, 0.08, '#fbf6ec', wx + dx, WH / 2, gz + 0.02);
+    for (const y of [0.02, WH]) w.box(WW + 0.07, 0.07, 0.08, '#fbf6ec', wx, y, gz + 0.02);
+    for (const s of [-1, 1]) w.box(0.32, WH + 0.25, 0.1, '#f3ead9', wx + s * (WW / 2 + 0.2), (WH + 0.25) / 2, back + 0.14);
+    w.box(WW + 0.9, 0.05, 0.06, '#b48a5e', wx, WH + 0.25, back + 0.12); // カーテンレール
+    // ソファ（奥の壁ぞい。置き場所 small1 の土台）：座面・背もたれ・ひじかけ
+    const sx = 0.55, SW = 1.7, SD = 0.85, sz = back + 0.08 + SD / 2, seat = slot('small1')[1];
+    w.box(SW, seat, SD, '#e8b8a0', sx, seat / 2, sz);
+    w.box(SW, 0.85, 0.22, '#dca58c', sx, 0.425, back + 0.08 + 0.11);
+    for (const s of [-1, 1]) w.box(0.18, 0.6, SD, '#dca58c', sx + s * (SW / 2 - 0.09), 0.3, sz);
+    w.block(sx, sz, 0.75);
+    // ローテーブル（ソファの前。置き場所 small3 の土台）
+    const [, ty, tz] = slot('small3'), tx = 0.55;
+    w.box(1.05, 0.05, 0.6, '#c9a27a', tx, ty - 0.025, tz);
+    for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) w.box(0.06, ty - 0.05, 0.06, '#9c7650', tx + ex * 0.45, (ty - 0.05) / 2, tz + ez * 0.24);
+    w.block(tx, tz, 0.5);
+    // ラグ（部屋のまんなか）
+    w.cyl(1.4, 0.02, '#d7e3c8', 0.4, 0.01, -1.9);
+    // 本棚（奥の壁の右。置き場所 small2 の土台）：3段に本を並べる
+    const [bx, by, bz] = slot('small2'), BW = 1.0, BD = 0.4;
+    for (const s of [-1, 1]) w.box(0.04, by, BD, '#9c7650', bx + s * (BW / 2 - 0.02), by / 2, bz);
+    w.box(BW, by, 0.03, '#9c7650', bx, by / 2, bz - BD / 2 + 0.015);
+    const BOOKS = ['#e8826a', '#8fc6dd', '#f1c45a', '#a6d08f', '#c8b4d6', '#e8a6a0'];
+    for (const [i, y] of [0.02, by / 3, by * 2 / 3, by - 0.02].entries()) {
+      w.box(BW, 0.04, BD, '#b48a5e', bx, y, bz);
+      if (i === 3) continue;
+      let x = bx - BW / 2 + 0.08;
+      for (let k = 0; k < 6 - i; k++) { const h = 0.22 + ((k * 7 + i * 3) % 5) * 0.02; w.box(0.08, h, 0.26, BOOKS[(k + i * 2) % BOOKS.length], x + 0.04, y + 0.02 + h / 2, bz + 0.02); x += 0.11; }
+    }
+    w.block(bx, bz, 0.55);
   },
 };
 // おうちのつくり（床のほかの壁・天井）。ないおうちは、奥の壁と左の壁（plainShell）

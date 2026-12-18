@@ -301,6 +301,17 @@ try {
   check(r, 'アトリエの窓のそばに置いた飾りが、屋根裏のロフトの大の置き場所に付いてくる', await page.locator('[data-act="slot"][data-id="large1"] img').count() === 1);
   await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
   await page.screenshot({ path: OUT + 'smoke-loft.png' });
+  // ひろい家（設計書 3.12）：引っ越すと置き場所が8つになり、ロフトの大の置き場所に置いた物が付いてくる
+  for (let i = 0; i < 3; i++) { await page.click('#settings'); await waitForModalSelector('details.debug'); await page.click('details.debug summary'); await page.click('[data-act="dbg-coins"]'); await waitForModalClosed(); } // 待つ：設定が開く → コインが増えてポップアップが閉じる（ひろい家は 3600 コイン）
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="move"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  await page.click('[data-act="move"]'); await page.waitForSelector('[data-a="fwd"]'); // 待つ：引っ越し先を見る画面に変わる
+  await page.click('[data-a="fwd"]'); await page.locator('#status .ticket b', { hasText: 'ひろい家' }).waitFor(); // 待つ：次のおうち（ひろい家）を見ている
+  await page.click('[data-a="live"]'); await page.waitForSelector('[data-a="remodel"]'); // 待つ：ひろい家に住んで、おへやに戻る
+  await page.click('[data-a="remodel"]'); await waitForModalSelector('[data-act="slot"][data-id="small3"]'); // 待つ：お部屋（模様替え）のポップアップが開く
+  check(r, 'ひろい家の模様替えに、置き場所が8つ出る', await page.locator('[data-act="slot"]').count() === 8);
+  check(r, 'ロフトの大の置き場所に置いた飾りが、ひろい家の窓のそばに付いてくる', await page.locator('[data-act="slot"][data-id="large1"] img').count() === 1);
+  await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
+  await page.screenshot({ path: OUT + 'smoke-garden.png' });
 
   // 魔法のペンの子：はじめの3日間は描き直せる。描き上がりに「自分で描き直す」はない。4日目からは手直しも出ない（設計書 2.7）
   await goHome(); // おへやにいるまま（念のため）
