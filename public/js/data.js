@@ -122,7 +122,7 @@ export const SHOP = {
     { model: 'drinkFridge', pos: [-1.5, 0, -2.25] }, // 奥の壁ぞいの左
     { model: 'menuBoard', pos: [0.65, 2.0, -2.55] }, // 店員さんのうしろの壁
     { model: 'registerCounter', pos: [0.65, 0, -0.95] },
-    { model: 'shopShelf', pos: [-1.9, 0, -1.2], rotY: 30 }, // 手前の左。少しレジのほうを向く
+    { model: 'shopShelf', pos: [-1.15, 0, -0.3], rotY: -90 }, // 相棒の左。冷蔵ケースと直角（通路の棚）
   ],
   clerk: [0.65, 0.25, -1.6],
 };
