@@ -104,6 +104,7 @@ artifacts は外部スクリプトを CDN からしか読めない・ダウン�
 | `js/store.js` | 状態とルール、セーブ（IndexedDB → localStorage） |
 | `js/data.js` | 性格・料理・お客さま・おうち・商品などのデータ |
 | `js/scene.js` | three.js の3D（おへや・カフェ・コンビニ・相棒） |
+| `js/furniture.js` | 立体の家具のモデル（自分の原点からの座標・取り付け点）。どこに置くかは `data.js` の `HOUSES`（設計書 3.17） |
 | `js/draw.js` | 自分で描く／魔法のペン、お絵かきエディタ |
 | `js/minigames.js` + `js/mg-*.js` | ミニゲームの枠と、各ミニゲーム |
 | `js/splash.js` | 起動画面の後半（タップしてはじめる。最初のタップで音を使えるようにする） |
