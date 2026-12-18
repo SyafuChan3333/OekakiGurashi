@@ -68,14 +68,14 @@ export const HOUSES = [
     { id: 'large1', size: 'large', name: '天窓の下', pos: [-1.85, 0, -2.3] },
   ] },
   { id: 'garden', name: 'ひろい家', price: 3600, size: 9.5, wall: '#eef0e2', floor: '#d6c09b', accent: '#9dbb93', slots: [
-    { id: 'wall1', size: 'wall', name: '階段の壁', pos: [-0.95, 2.3, backWall(9.5)] },
-    { id: 'wall2', size: 'wall', name: 'ソファの上の壁', pos: [2.2, 1.7, backWall(9.5)] },
-    { id: 'small1', size: 'small', name: 'ソファの上', pos: [2.45, 0.44, -4.15] },
-    { id: 'small2', size: 'small', name: '本棚の上', pos: [-1.9, 1.1, -3.65] },
+    { id: 'wall1', size: 'wall', name: 'ソファの上の壁', pos: [0.55, 1.7, backWall(9.5)] },
+    { id: 'wall2', size: 'wall', name: '本棚の上の壁', pos: [2.15, 2.25, backWall(9.5)] },
+    { id: 'small1', size: 'small', name: 'ソファの上', pos: [0.9, 0.44, -4.15] },
+    { id: 'small2', size: 'small', name: '本棚の上', pos: [2.15, 1.3, -4.5] },
     { id: 'small3', size: 'small', name: 'テーブルの上', pos: [-0.6, 0.74, 1.2] },
-    { id: 'medium1', size: 'medium', name: '窓の前', pos: [1.15, 0, -3.55] },
-    { id: 'medium2', size: 'medium', name: 'ラグのはし', pos: [1.35, 0, -2.3] },
-    { id: 'large1', size: 'large', name: '窓のそば', pos: [-0.1, 0, -3.8] },
+    { id: 'medium1', size: 'medium', name: 'ソファの横', pos: [-0.55, 0, -4.15] },
+    { id: 'medium2', size: 'medium', name: 'ラグのはし', pos: [1.55, 0, -1.4] },
+    { id: 'large1', size: 'large', name: '窓のそば', pos: [-2.0, 0, -2.8] },
   ] },
 ];
 
