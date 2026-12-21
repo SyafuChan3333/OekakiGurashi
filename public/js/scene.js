@@ -43,14 +43,18 @@ const FEEL_LOOKS = {
 
 // カフェの奥の席：待っているお客さまの立つ位置（x, z）。テーブルはその左に置く
 // いま対応しているお客さま（右手前）とその吹き出しに重ならないよう、画面の左奥にまとめる。店が大きくなるほど増える
-const OTHER_SEATS = [[-0.45, -1.75], [-1.5, -1.35], [-1.1, -2.45]];
+// 奥の壁（z = -2.65）から離して、絵が回ったり入ってきたりしても壁に埋もれないようにする
+const OTHER_SEATS = [[-0.25, -0.85], [-1.3, -0.2], [-0.75, -1.75]];
+// カフェの手前の位置（x, z）。相棒といまのお客さまは、画面の下のほうになっても手前に出す（奥の席との間をあける）
+// table：いまのお客さまのテーブル　guest：いまのお客さま　pet：相棒の立つ場所　serve：料理を出すときに相棒が行く場所
+export const CAFE_SPOTS = { table: [0.2, 0.7], guest: [1.2, 0.5], pet: [-0.5, 2.0], serve: [-0.35, 1.2] };
 // カフェのお客さまの並び（設計書 4.4）。0 がいま対応している席、1〜 が奥の席
-const CAFE_SLOTS = [[1.15, -0.55], ...OTHER_SEATS];
+const CAFE_SLOTS = [CAFE_SPOTS.guest, ...OTHER_SEATS];
 // お客さまの動き：入るときは左奥から、出るときは右へ。ぴょこぴょこ跳ねながら歩き、入退場はフェードする
 const GUEST_MOVE = {
   speed: 1.8, // 1秒に進む距離
   fade: 0.6, // フェードの秒数
-  enterFrom: [-1.4, -0.5], // 入ってくるお客さまは、自分の席からこれだけずれたところから歩いてくる
+  enterFrom: [-1.4, 0], // 入ってくるお客さまは、自分の席からこれだけずれたところから歩いてくる
   exitBy: [2.4, 0.5], // 出ていくお客さまは、いまの場所からこれだけ歩いて消える
   enterDelay: 0.45, // 前の人が動き出してから、新しい人が入ってくるまで
   backScale: 0.95 / 1.2, // 奥の席の人の大きさ（いまの席に対して）
@@ -551,10 +555,11 @@ export class World {
     this.placeSlots(CAFE.slots.filter(has), placed);
     this.setDecor(decor);
     // テーブルは小さく低めに。お客さまはテーブルの横に立って全身が見えるようにする
-    this.cyl(0.5, 0.05, look.cloth, 0.15, 0.55, -0.35);
-    this.cyl(0.06, 0.53, '#5b4a3e', 0.15, 0.27, -0.35);
-    this.guest.group.position.set(1.15, 0, -0.55);
-    this.dish.group.position.set(0.15, 0.57, -0.3);
+    const [tx, tz] = CAFE_SPOTS.table;
+    this.cyl(0.5, 0.05, look.cloth, tx, 0.55, tz);
+    this.cyl(0.06, 0.53, '#5b4a3e', tx, 0.27, tz);
+    this.guest.group.position.set(CAFE_SPOTS.guest[0], 0, CAFE_SPOTS.guest[1]);
+    this.dish.group.position.set(tx, 0.57, tz + 0.05);
     // 奥の席：小さなテーブルと、その横に立つお客さま（何人座るかは setOthers）
     this.otherTables = OTHER_SEATS.map(([x, z]) => {
       const top = this.cyl(0.36, 0.05, look.cloth, x - 0.55, 0.5, z + 0.05), leg = this.cyl(0.05, 0.48, '#5b4a3e', x - 0.55, 0.25, z + 0.05);
@@ -563,7 +568,7 @@ export class World {
 
     this.food.set(null);
     this.camBase = { pos: new THREE.Vector3(0.3, 2.0, 4.3), look: new THREE.Vector3(0.25, 0.75, -0.4) };
-    this.petPos.set(-0.9, 0, 0.7);
+    this.petPos.set(CAFE_SPOTS.pet[0], 0, CAFE_SPOTS.pet[1]);
     this.petTarget.copy(this.petPos);
   }
   // ---- おさんぽ ----
@@ -739,7 +744,7 @@ export class World {
     if (portrait) { off.multiplyScalar(this.mode === 'cafe' ? 1.95 : 1.25); if (this.mode === 'cafe') look.x -= 0.1;
       if (this.mode === 'shop') off.multiplyScalar(1.2); }
     // 広い画面のカフェは、少し引いて、左右のアーチ・ガラス戸と上の壁の置き場所まで映す（設計書 3.12）
-    else if (this.mode === 'cafe') { off.multiplyScalar(1.4); look.y += 0.3; }
+    else if (this.mode === 'cafe') { off.multiplyScalar(1.4); look.z += 0.5; } // 手前の相棒の足元が、下のボタンに隠れないように
     this.camera.position.copy(look).add(off);
     this.camera.lookAt(look);
 
@@ -814,7 +819,7 @@ export class World {
       if (t > this.foodUntil) this.food.set(null);
     }
     if (this.dish.group.visible && this.dishWhere === 'pet') this.dish.group.position.set(this.petPos.x + 0.35, 1.05 + hop, this.petPos.z + 0.1);
-    if (this.dish.group.visible && this.dishWhere === 'table') this.dish.group.position.set(0.15, 0.58, -0.3);
+    if (this.dish.group.visible && this.dishWhere === 'table') this.dish.group.position.set(CAFE_SPOTS.table[0], 0.58, CAFE_SPOTS.table[1] + 0.05);
 
     for (const d of this.slots?.values() || []) if (d.card) { this.face(d.card.group); d.card.ground(); }
     if (this.gift.group.visible) { this.face(this.gift.group); this.gift.ground(); }

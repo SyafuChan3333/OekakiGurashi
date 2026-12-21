@@ -1,7 +1,7 @@
 import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
 import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, SLOT_SIZES, CAFE_LEVELS, PHASES, WALKS, WALK_TIME, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING, CAFE_WAIT } from './data.js';
-import { World } from './scene.js';
+import { World, CAFE_SPOTS } from './scene.js';
 import { $, $$, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
 import { runMinigame } from './minigames.js';
@@ -271,7 +271,7 @@ async function act(a) {
   }
   if (a === 'serve') {
     const r = S.serveDish(state);
-    world.walkPetTo(-0.55, 0.15);
+    world.walkPetTo(...CAFE_SPOTS.serve);
     setTimeout(() => {
       world.setDish(r.dish.image, 'table');
       const g = S.guest(state);
@@ -280,7 +280,7 @@ async function act(a) {
       play('done');
       if (r.first) toast('自分で描いた新作！ ボーナス +80');
       else if (r.tip) toast(`じょうずにできたので、チップ +${r.tip}`);
-      world.walkPetTo(-0.9, 0.7);
+      world.walkPetTo(...CAFE_SPOTS.pet);
     }, 900);
   }
   if (a === 'next') {
