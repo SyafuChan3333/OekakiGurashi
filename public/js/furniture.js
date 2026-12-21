@@ -338,6 +338,115 @@ export const MODELS = {
       for (const [x, c] of [[-0.45, '#e9a985'], [0, '#f1c45a'], [0.45, '#e2603f']]) { m.cyl(0.13, 0.02, c, x, 0.04, 0.06).rotation.x = Math.PI / 2; m.box(0.3, 0.04, 0.01, '#5b4a3e', x, -0.17, 0.06); }
     },
   },
+  // ---- カフェ ----
+  // カウンター：手前は板張り。上の右にコーヒーマシン、左にケーキのショーケース
+  cafeCounter: {
+    anchors: ['top'],
+    blocks: [-1, 0, 1].map(s => ({ x: s * 0.75, z: 0, r: 0.4 })),
+    build(m) {
+      const W = 2.2, D = 0.6, H = 0.95;
+      m.box(W, H, D, '#a9795a', 0, H / 2, 0);
+      for (let i = 0; i < 7; i++) m.box(0.02, H - 0.1, 0.02, '#8f6347', -W / 2 + 0.3 + i * 0.27, H / 2, D / 2 + 0.005); // 板の継ぎ目
+      m.box(W + 0.1, 0.06, D + 0.1, '#e8d6bb', 0, H + 0.03, 0);
+      // コーヒーマシン
+      const cx = 0.65, top = H + 0.06;
+      m.box(0.46, 0.5, 0.36, '#c9ced2', cx, top + 0.25, -0.05);
+      m.box(0.46, 0.08, 0.4, '#5b5f66', cx, top + 0.54, -0.03);
+      m.box(0.3, 0.06, 0.12, '#5b5f66', cx, top + 0.33, 0.17);
+      m.cyl(0.06, 0.08, '#fbf6ec', cx, top + 0.04, 0.16);
+      // ケーキのショーケース：ガラスの箱の中に、丸いケーキ
+      const sx = -0.6;
+      m.box(0.7, 0.04, 0.42, '#fbf6ec', sx, top + 0.02, 0);
+      for (const [x, c] of [[-0.18, '#f3c6c2'], [0.02, '#f6e3b8'], [0.2, '#8a5a44']]) { m.cyl(0.08, 0.1, c, sx + x, top + 0.09, 0.02); m.cyl(0.03, 0.03, '#e2603f', sx + x, top + 0.155, 0.02); }
+      const glass = new THREE.MeshStandardMaterial({ color: '#dff1f8', roughness: 0.2, transparent: true, opacity: 0.3 });
+      m.add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.32, 0.42), glass), sx, top + 0.2, 0);
+      m.box(0.72, 0.03, 0.44, '#fbf6ec', sx, top + 0.37, 0);
+      m.anchor('top', 0.05, top, 0.05);
+    },
+  },
+  // カップの棚（壁に付ける。原点は下の板の、壁の面の上）：板2枚に、カップとポット
+  cupShelf: {
+    build(m) {
+      const W = 1.3, D = 0.22, cups = ['#fbf6ec', '#8fc6dd', '#f1c45a', '#e8a6a0', '#a6d08f'];
+      for (const y of [0, 0.42]) {
+        m.box(W, 0.04, D, '#b48a5e', 0, y, D / 2);
+        for (const s of [-1, 1]) m.box(0.04, 0.12, 0.04, '#9c7650', s * (W / 2 - 0.1), y - 0.08, 0.04);
+      }
+      for (let i = 0; i < 5; i++) { const x = -W / 2 + 0.17 + i * 0.24; m.cyl(0.06, 0.1, cups[i], x, 0.07, D / 2); m.cyl(0.06, 0.1, cups[(i + 2) % 5], x, 0.49, D / 2); }
+    },
+  },
+  // 奥の部屋の低い棚と、上の小さな鉢
+  sideboard: {
+    blocks: [{ x: -0.35, z: 0, r: 0.4 }, { x: 0.35, z: 0, r: 0.4 }],
+    build(m) {
+      const W = 1.3, D = 0.4, H = 0.6;
+      m.box(W, H, D, '#c9a27a', 0, H / 2, 0);
+      for (const s of [-1, 1]) { m.box(W / 2 - 0.06, H - 0.14, 0.02, '#d9b892', s * W / 4, H / 2, D / 2 + 0.01); m.box(0.04, 0.12, 0.03, '#7d6a48', s * 0.06, H / 2, D / 2 + 0.03); }
+      m.cyl(0.09, 0.14, '#c9705a', 0.4, H + 0.07, 0); m.add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), m.mat('#7fb26a')), 0.4, H + 0.24, 0);
+    },
+  },
+  // 高い棚（壁に付ける。原点は板の、壁の面の上）：横長の板1枚と支え。取り付け点（top）は左より。右に、コーヒー豆のびん
+  highShelf: {
+    anchors: ['top'],
+    build(m) {
+      const W = 1.5, D = 0.26;
+      m.box(W, 0.04, D, '#b48a5e', 0, 0, D / 2);
+      for (const s of [-1, 1]) m.box(0.04, 0.16, 0.04, '#9c7650', s * (W / 2 - 0.15), -0.1, 0.05);
+      for (const [x, h] of [[0.45, 0.22], [0.62, 0.17]]) { m.cyl(0.07, h, '#e9f2f4', x, 0.02 + h / 2, D / 2); m.cyl(0.06, h * 0.6, '#6b4a34', x, 0.02 + h * 0.3, D / 2); m.cyl(0.075, 0.03, '#b48a5e', x, 0.035 + h, D / 2); }
+      m.anchor('top', -0.3, 0.02, D / 2);
+    },
+  },
+  // 奥の部屋の席：丸いテーブルと、丸いいす2つ
+  cafeTableSet: {
+    blocks: [{ x: 0, z: 0, r: 0.5 }, { x: -0.65, z: 0, r: 0.25 }, { x: 0.65, z: 0, r: 0.25 }],
+    build(m) {
+      const H = 0.7;
+      m.cyl(0.42, 0.04, '#f3ead9', 0, H, 0); m.cyl(0.05, H, '#5b4a3e', 0, H / 2, 0); m.cyl(0.2, 0.03, '#5b4a3e', 0, 0.015, 0);
+      for (const s of [-1, 1]) { m.cyl(0.2, 0.06, '#e8a6a0', s * 0.65, 0.45, 0); m.cyl(0.04, 0.42, '#5b4a3e', s * 0.65, 0.21, 0); }
+      m.cyl(0.05, 0.08, '#fbf6ec', -0.12, H + 0.06, 0.08); m.cyl(0.05, 0.08, '#8fc6dd', 0.14, H + 0.06, -0.05);
+    },
+  },
+  // 鉢植えの木（床に置く）
+  pottedPlant: {
+    blocks: [{ x: 0, z: 0, r: 0.35 }],
+    build(m) {
+      m.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.45, 20), m.mat('#c9705a')), 0, 0.225, 0);
+      m.cyl(0.04, 0.7, '#8a6244', 0, 0.75, 0);
+      for (const [x, y, z, r, c] of [[0, 1.35, 0, 0.42, '#7fb26a'], [-0.25, 1.15, 0.1, 0.3, '#93c27c'], [0.25, 1.2, -0.05, 0.3, '#86b873']]) m.add(new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m.mat(c)), x, y, z);
+    },
+  },
+  // つり下げの明かり（原点は真下の床。天井からひもで下がる）
+  pendantLamp: {
+    build(m) {
+      m.box(0.015, 0.8, 0.015, '#5b4a3e', 0, 2.8, 0);
+      m.add(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.26, 0.22, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#f1c45a', roughness: 1, side: THREE.DoubleSide, emissive: '#fff1cf', emissiveIntensity: 0.3 })), 0, 2.3, 0);
+    },
+  },
+  // 日よけ（壁に付ける。原点は壁の面の、日よけの付け根の真ん中）：手前に下がる、しま模様の布
+  awning: {
+    build(m) {
+      const W = 1.5, L = 0.6, ang = 0.45, N = 6;
+      const g = m.add(new THREE.Group(), 0, 0, 0);
+      g.rotation.x = ang;
+      for (let i = 0; i < N; i++) {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(W / N, 0.03, L), m.mat(i % 2 ? '#fbf6ec' : '#e2603f'));
+        p.position.set(-W / 2 + (i + 0.5) * W / N, 0, L / 2);
+        g.add(p);
+      }
+    },
+  },
+  // テラスのテーブルとパラソル
+  parasolTable: {
+    anchors: ['top'],
+    blocks: [{ x: 0, z: 0, r: 0.45 }],
+    build(m) {
+      const H = 0.7;
+      m.cyl(0.4, 0.04, '#fbf6ec', 0, H, 0); m.cyl(0.04, H, '#8a8f96', 0, H / 2, 0); m.cyl(0.2, 0.03, '#8a8f96', 0, 0.015, 0);
+      m.cyl(0.025, 1.6, '#8a8f96', 0.08, H + 0.8, 0);
+      m.add(new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.4, 8), m.mat('#8fc6dd')), 0.08, H + 1.6, 0);
+      m.anchor('top', -0.12, H + 0.02, 0.1);
+    },
+  },
 };
 
 // モデルを1つ作る。object：three.js の group、anchor(名前)：取り付け点、blocks：通り抜けない範囲（原点からの位置）

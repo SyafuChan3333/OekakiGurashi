@@ -127,6 +127,32 @@ export const SHOP = {
   clerk: [0.65, 0.25, -1.6],
 };
 
+// カフェの内装（設計書 3.12・3.17）。奥の壁の面は z = -2.55。level：増築のどの段階（CAFE_LEVELS の番号）から出るか（省いたら 0）
+// arch：二間の店で、奥の壁にあくアーチの入り口（x：真ん中、w：幅、h：てっぺんの高さ）。奥にもう一部屋（奥の壁の面は room.back）
+// door：テラスのある店で、奥の壁にできるガラス戸。外にテラス
+// 置き場所の id は、おうちの置き場所とかぶらないよう cafe_ を付ける
+export const CAFE = {
+  arch: { x: -3.2, w: 1.8, h: 2.5, level: 1, room: { w: 3.4, back: -5.2 } }, // 左。広い画面で見える（スマホでは見切れてよい）
+  door: { x: 4.55, w: 1.2, h: 2.3, level: 2 }, // 右はし
+  furniture: [
+    { model: 'pottedPlant', pos: [-4.6, 0, -2.2] }, // 左の奥のすみ
+    { id: 'counter', model: 'cafeCounter', pos: [2.55, 0, -1.95] }, // 右奥。コーヒーマシンとケーキのショーケース
+    { model: 'cupShelf', pos: [2.55, 1.4, -2.55] }, // カウンターの奥の壁
+    { id: 'high', model: 'highShelf', pos: [-1.0, 1.95, -2.55] }, // 左の上。吹き出しより上
+    { model: 'sideboard', pos: [-3.9, 0, -4.95], level: 1 }, // 奥の部屋
+    { model: 'cafeTableSet', pos: [-2.9, 0, -3.95], level: 1 },
+    { model: 'pendantLamp', pos: [-2.9, 0, -3.95], level: 1 },
+    { model: 'awning', pos: [4.55, 2.45, -2.55], level: 2 }, // ガラス戸の上
+    { model: 'parasolTable', pos: [4.6, 0, -4.6], level: 2 }, // テラス
+    { id: 'doorPlant', model: 'pottedPlant', pos: [3.65, 0, -2.25], scale: 0.7, level: 2 }, // ガラス戸の横
+  ],
+  // 置き場所は、スマホ縦でも見切れない真ん中の上に、壁と小の1つずつ（増やせそうな場所が見つかったら足す）
+  slots: [
+    { id: 'cafe_wall1', size: 'wall', name: 'まんなかの壁', pos: [0.35, 2.3, -2.475] },
+    { id: 'cafe_small1', size: 'small', name: '高い棚の上', at: { furniture: 'high', anchor: 'top' } },
+  ],
+};
+
 // カフェの増築（3段階）
 // seats：いま対応しているお客さまのほかに、待っているお客さまの席の数（奥の席に座って、頼みたい種類を吹き出しで出す）
 export const CAFE_LEVELS = [
