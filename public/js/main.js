@@ -800,6 +800,7 @@ function settings() {
       <button class="btn wide" data-act="dbg-lonely">さみしい状態にする（ハラハラモードではすねる）</button>
       <button class="btn wide" data-act="dbg-wait">お客さまを待たせすぎにする（カフェで、もうすぐ）</button>
       <button class="btn wide" data-act="dbg-coins">コイン ＋1000</button>
+      <button class="btn wide" data-act="dbg-cafe">お店を小さな店に戻す（広げたコインは戻る）</button>
       <button class="btn wide" data-act="dbg-day">次の日にする</button>
       <button class="btn wide" data-act="dbg-savefail">${saveFailing ? 'セーブの失敗をやめる' : 'セーブの失敗をためす'}</button>
     </div></details>` : ''}`, {
@@ -826,6 +827,11 @@ function settings() {
         if (a === 'dbg-wait') { state.cafe.waited = CAFE_WAIT - 2; toast('2秒ほどで、お客さまがひとこと言います（カフェにいるとき）'); }
         if (a === 'dbg-lonely') { c.lonely = Math.max(c.lonely, FEELING.lonely); toast('さみしい状態にしました。なでると戻ります'); }
         if (a === 'dbg-coins') { state.coins += 1000; toast('コインを1000ふやしました'); }
+        if (a === 'dbg-cafe') {
+          const back = S.resetCafe(state);
+          toast(back ? `小さな店に戻しました（${back.toLocaleString()}コイン戻りました）` : 'もう小さな店です');
+          if (page === 'cafe') { world.showCafe(state.cafe.level, S.cafeDecor(state)); syncCafe(); }
+        }
         if (a === 'dbg-day') { S.nextDay(state); toast(`${state.day}日目にしました`); if (page === 'room') go('room'); }
         closeModal(); syncPet(); await persist(); renderHUD();
       }

@@ -128,6 +128,11 @@ check('和室の置き場所は3つ（壁・小・中）', S.houseSlots(ps).map(
     const houseIds = new Set(HOUSES.flatMap(h => h.slots.map(x => x.id)));
     check('カフェの置き場所は、おうちの置き場所と名前がかぶらない', CAFE.slots.every(x => !houseIds.has(x.id)), CAFE.slots.map(x => x.id).join());
     check('カフェの置き場所は、どの店の大きさでも壁と小の1つずつ', [0, 1, 2].every(level => S.cafeSlots({ cafe: { level } }).map(x => x.size).sort().join() === 'small,wall'));
+    // 開発用：お店を小さな店に戻すと、広げるのに使ったコインが戻る
+    const cs = { coins: 5000, cafe: { level: 0 } };
+    S.expandCafe(cs); S.expandCafe(cs);
+    const back = S.resetCafe(cs);
+    check('お店を小さな店に戻すと、広げたコインが戻る', cs.cafe.level === 0 && cs.coins === 5000 && back === 3300, `${cs.coins}・${back}`);
     const { SHOP } = await import('../public/js/data.js');
     check('コンビニの内装の家具は、どれもモデルがある', SHOP.furniture.every(f => MODELS[f.model]), SHOP.furniture.map(f => f.model).join());
   }

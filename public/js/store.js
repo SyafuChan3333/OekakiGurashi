@@ -458,6 +458,13 @@ export function expandCafe(s) {
   s.coins -= next.price;
   s.cafe.level++;
 }
+// 開発用：お店を小さな店に戻し、広げるのに使ったコインを返す。返したコインの数を返す
+export function resetCafe(s) {
+  const back = CAFE_LEVELS.slice(1, s.cafe.level + 1).reduce((a, l) => a + l.price, 0);
+  s.coins += back;
+  s.cafe.level = 0;
+  return back;
+}
 
 // ---- おうち ----
 export function moveHouse(s, id) {
