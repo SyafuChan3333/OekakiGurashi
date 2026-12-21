@@ -621,13 +621,18 @@ function sketch(x) {
   });
 }
 // 保存・共有用の画像ファイル（背景は透明のまま。受け取った人は「見本を見せる」で持ち込める）
+// 絵は WebP で持っていることがあるので、受け取る側で開けるよう PNG にして出す（設計書 3.18）
 async function sketchFile(x) {
-  const blob = await (await fetch(x.image)).blob();
-  const ext = blob.type === 'image/webp' ? 'webp' : 'png';
+  let blob = await (await fetch(x.image)).blob();
+  if (blob.type !== 'image/png') {
+    const bmp = await createImageBitmap(blob), cv = document.createElement('canvas');
+    cv.width = bmp.width; cv.height = bmp.height; cv.getContext('2d').drawImage(bmp, 0, 0);
+    blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+  }
   // ファイル名は英数字だけにする（日本語だと名前が付かない端末がある）。例：oekaki-poster-20261116-1042.png
   const t = new Date(), p2 = n => String(n).padStart(2, '0');
   const stamp = `${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}-${p2(t.getHours())}${p2(t.getMinutes())}`;
-  return new File([blob], `oekaki-${x.kind}-${stamp}.${ext}`, { type: blob.type || 'image/png' });
+  return new File([blob], `oekaki-${x.kind}-${stamp}.png`, { type: 'image/png' });
 }
 
 // ---- カフェ ----
@@ -865,8 +870,8 @@ function legal(back) {
 }
 
 // セーブを文字で書き出す（artifacts ではダウンロードができないので、テキストをコピーして保存してもらう）
-function exportSave() {
-  const text = JSON.stringify({ format: 'oekaki-kurashi', state });
+async function exportSave() {
+  const text = JSON.stringify({ format: 'oekaki-kurashi', state: await S.portable(state) }); // 絵は data: の文字に戻して入れる
   modal(`<h2>セーブを書き出す</h2><p class="note">下の文字をすべてコピーして、メモなどに保存してください。読み込むときは「セーブを読み込む」に貼りつけます。</p><textarea id="save-text" class="save-text" readonly>${esc(text)}</textarea><button class="btn primary wide" data-act="copy">コピーする</button>`, {
     onAct: async b => {
       if (b !== 'copy') return;

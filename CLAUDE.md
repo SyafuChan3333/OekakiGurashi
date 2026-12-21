@@ -132,13 +132,14 @@ artifacts でのプレビューは、ふだんの作業では使わない（2026
 ```
 npm install            # 初回だけ（playwright）
 npx playwright install chromium   # 初回だけ。手元の Chrome を使うなら CHROME_PATH=/path/to/chrome
-npm test               # ルール → 通しプレイ → ミニゲーム
+npm test               # ルール → 絵の保存 → 通しプレイ → ミニゲーム
 npm run serve          # http://localhost:8765/ で手で確かめる（?debug で開発用ボタン）
 npm run share          # スマホで確かめる（cloudflared の一時トンネル。上の「スマホで確かめる」）
 ```
 
 - `tests/pen-history.mjs`：魔法のペンの「使った絵の記録」`tests/pen-history.txt` に、新しく使った絵を足す（`npm test` のはじめに動く。足されたらコミットに含める。設計書 6.1）
 - `tests/logic.mjs`：`js/store.js` のルールをブラウザなしで
+- `tests/save.mjs`：描いた絵の保存（セーブ本体と分けて IndexedDB に置く。古いセーブの絵を移す。設計書 3.18）
 - `tests/smoke.mjs`：起動 → 相棒を迎える → おへや → カフェで1人に出す → コンビニ → セーブ → 迎えに行く
 - `tests/minigames.mjs`：各ミニゲームが描画され、結果を返すか
 - スクリーンショットは `tests/out/`（git には入れない）

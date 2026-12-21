@@ -237,7 +237,8 @@ export function openEditor({ title, base = null, layers = null }) {
         // 2枚を重ねて1枚の絵にする（色が下、線が上）。2枚もそれぞれ残す
         const out = document.createElement('canvas'); out.width = out.height = 512;
         const o = out.getContext('2d'); o.drawImage(cvs.color, 0, 0); o.drawImage(cvs.line, 0, 0);
-        finish({ image: out.toDataURL('image/png'), layers: { line: cvs.line.toDataURL('image/png'), color: cvs.color.toDataURL('image/png') } });
+        // 絵は WebP で軽く（設計書 3.18）。2枚は手直しで描き足すので、劣化しない PNG のまま
+        finish({ image: toImage(out), layers: { line: cvs.line.toDataURL('image/png'), color: cvs.color.toDataURL('image/png') } });
       }
     };
   });
@@ -352,7 +353,7 @@ export function eraseWhite(cv) {
   return out;
 }
 
-// セーブに入れる文字列にする。写真は重いので、使える端末では WebP（透明も残る）にする
+// セーブに入れる文字列にする。絵は重いので、使える端末では WebP（透明も残る）にする（設計書 3.18）
 export function toImage(cv) {
   const webp = cv.toDataURL('image/webp', 0.9);
   return webp.startsWith('data:image/webp') ? webp : cv.toDataURL('image/png');
