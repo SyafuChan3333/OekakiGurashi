@@ -4,6 +4,7 @@ import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF
 import { World, CAFE_SPOTS } from './scene.js';
 import { $, $$, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
+import { makeZip, readZip } from './zip.js';
 import { runMinigame } from './minigames.js';
 import { installInputGuards } from './input.js';
 import { initAudio, setScene, applyVolume, play } from './audio.js';
@@ -763,11 +764,28 @@ function startFlow() {
   step1();
 }
 
-// ---- セーブを読み込む（貼りつけ式） ----
+// ---- セーブを読み込む（設計書 3.18）：書き出した zip のファイルを選ぶ。前の文字のセーブも、貼りつけて読める ----
 function importSave(onCancel) {
-  modal(`<h2>セーブを読み込む</h2><p class="note">「セーブを書き出す」でコピーした文字を、下に貼りつけてください。いまの暮らしは上書きされます。</p><textarea id="load-text" class="save-text" placeholder="ここに貼りつける"></textarea><button class="btn primary wide" data-act="load">読み込む</button>`, {
+  const use = async next => {
+    state = S.upgrade(next);
+    await persist(); closeModal(); go('room'); toast('読み込みました');
+    if (!state.started) startFlow();
+  };
+  modal(`<h2>セーブを読み込む</h2><p class="note">「セーブを書き出す」で保存した zip のファイルを選んでください。いまの暮らしは上書きされます。</p>
+    <input type="file" id="load-file" accept=".zip,application/zip" hidden>
+    <button class="btn primary wide" data-act="file">ファイルを選ぶ</button>
+    <details class="old-save"><summary>前の形（文字）のセーブを貼りつける</summary>
+      <textarea id="load-text" class="save-text" placeholder="ここに貼りつける"></textarea><button class="btn wide" data-act="load">読み込む</button></details>`, {
     onAct: async b => {
       if (b === 'close') return onCancel?.();
+      if (b === 'file') {
+        const input = $('#load-file');
+        input.onchange = async () => {
+          const f = input.files[0]; if (!f) return;
+          try { await use(S.stateFromFiles(await readZip(f))); } catch (err) { toast(err.message); }
+        };
+        return input.click();
+      }
       if (b !== 'load') return;
       try {
         const raw = $('#load-text').value.trim();
@@ -775,9 +793,7 @@ function importSave(onCancel) {
         let x;
         try { x = JSON.parse(raw); } catch { throw Error('セーブの文字が途中で切れているか、形がちがいます'); }
         if (x.format !== 'oekaki-kurashi' || !S.valid(x.state)) throw Error('このゲームのセーブではありません');
-        state = S.upgrade(x.state);
-        await persist(); closeModal(); go('room'); toast('読み込みました');
-        if (!state.started) startFlow();
+        await use(x.state);
       } catch (err) { toast(err.message); }
     },
   });
@@ -870,15 +886,40 @@ function legal(back) {
 }
 
 // セーブを文字で書き出す（artifacts ではダウンロードができないので、テキストをコピーして保存してもらう）
+// ---- セーブを書き出す（設計書 3.18）：セーブ本体と絵と README.txt を1つの zip にして、ダウンロードする ----
 async function exportSave() {
-  const text = JSON.stringify({ format: 'oekaki-kurashi', state: await S.portable(state) }); // 絵は data: の文字に戻して入れる
-  modal(`<h2>セーブを書き出す</h2><p class="note">下の文字をすべてコピーして、メモなどに保存してください。読み込むときは「セーブを読み込む」に貼りつけます。</p><textarea id="save-text" class="save-text" readonly>${esc(text)}</textarea><button class="btn primary wide" data-act="copy">コピーする</button>`, {
-    onAct: async b => {
-      if (b !== 'copy') return;
-      try { await navigator.clipboard.writeText(text); toast('コピーしました'); }
-      catch { const t = $('#save-text'); t.focus(); t.select(); toast('選択しました。手動でコピーしてください'); }
-    },
-  });
+  const { json, images } = await S.saveFiles(state);
+  const t = new Date(), p2 = n => String(n).padStart(2, '0');
+  const stamp = `${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}-${p2(t.getHours())}${p2(t.getMinutes())}`;
+  const zip = makeZip([{ name: 'README.txt', data: saveReadme(t) }, { name: 'save.json', data: json }, ...images]);
+  const url = URL.createObjectURL(zip), link = document.createElement('a');
+  link.href = url; link.download = `oekaki-kurashi-save-${stamp}.zip`; document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  modal(`<h2>セーブを書き出しました</h2><p class="note">zip のファイルをダウンロードしました。なくさないところに置いておいてください。続きから遊ぶときは「セーブを読み込む」で、このファイルを選びます。</p><button class="btn primary wide" data-act="ok">とじる</button>`, { onAct: () => closeModal() });
+}
+// zip に入れる、人が読む説明（読み込みでは使わない）
+function saveReadme(t) {
+  const where = location.origin + location.pathname;
+  return [
+    'おえかき暮らし　セーブデータ',
+    '',
+    'このファイルは、ブラウザで遊ぶゲーム「おえかき暮らし」のセーブデータです。',
+    '続きから遊ぶときは、下の場所を開いて、設定の「セーブを読み込む」で、この zip のファイルを選んでください。',
+    '（はじめての画面では「セーブを読み込んで続きから」から選べます）',
+    '',
+    `遊んでいた場所：${where}`,
+    `書き出した日時：${t.getFullYear()}年${t.getMonth() + 1}月${t.getDate()}日 ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`,
+    `暮らした日数：${state.day}日目`,
+    state.pet ? `相棒：${state.pet.name}` : '',
+    '',
+    '中に入っているもの',
+    '- save.json：ゲームの進み具合',
+    '- images/：ゲームの中の絵（自分で描いた絵と、魔法のペンが描いた絵が混ざっています）',
+    '- README.txt：このファイル',
+    '',
+    '魔法のペンが描いた絵は、このゲームの中で使うためのものです。ゲームの外では使わないでください。',
+    '',
+  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\r\n');
 }
 
 function settingsInputs() {

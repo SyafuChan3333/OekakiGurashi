@@ -68,9 +68,57 @@ await page.evaluate(async () => {
 db = await readDb();
 check(r, '新しく描いた絵も、セーブすると images に入る', db.keys.length === before + 1 && !db.text.includes('data:image'), `${before} → ${db.keys.length}`);
 
-// 5. 文字のセーブの書き出しには、絵を data: の文字に戻して入れる（zip にするまでのつなぎ。3.18）
-const text = await page.evaluate(async () => { const S = await import('/js/store.js'); return JSON.stringify(await S.portable(await S.load())); });
-check(r, '書き出す文字のセーブには、絵が data: の文字で入る', text.includes('data:image') && !text.includes('blob:') && !text.includes('"img:'));
+// 5. zip で書き出す（設計書 3.18）：README.txt・save.json・絵が入る
+const fs = await import('node:fs'), zlib = await import('node:zlib');
+await page.click('#settings'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="export"]'); // 待つ：設定のポップアップが開く
+const [download] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('[data-act="export"]')]); // 待つ：zip のダウンロードが始まる
+const zipPath = await download.path(), zipBytes = fs.readFileSync(zipPath);
+await page.locator('#modal-root:not([hidden]) [data-act="ok"]').click(); await page.waitForSelector('#modal-root', { state: 'hidden' }); // 待つ：書き出した知らせを閉じる
+// ページの zip.js で中を読む（ゲームと同じ読み方）
+const unzip = b64 => page.evaluate(async b64 => {
+  const { readZip } = await import('/js/zip.js');
+  const files = await readZip(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]));
+  const dec = new TextDecoder();
+  return Object.fromEntries([...files].map(([n, d]) => [n, n.endsWith('.txt') || n.endsWith('.json') ? dec.decode(d) : d.length]));
+}, b64);
+const inZip = await unzip(zipBytes.toString('base64'));
+const names = Object.keys(inZip), imgs = names.filter(n => /^images\/.+\.(webp|png)$/.test(n));
+check(r, 'zip に README.txt・save.json・絵が入る', inZip['README.txt'] && inZip['save.json'] && imgs.length >= 1, names.join());
+const readme = inZip['README.txt'] || '';
+check(r, 'README.txt に、このゲームのセーブであることと、遊んでいた場所のアドレスがそのまま入る', readme.includes('「おえかき暮らし」のセーブデータ') && readme.includes(url + 'index.html'), readme.split('\r\n').find(l => l.startsWith('遊んでいた場所')));
+check(r, 'zip の save.json は、絵を名前で指す（絵そのものは images/ に）', !inZip['save.json'].includes('data:image') && inZip['save.json'].includes('"img:'));
+
+// 6. 書き出した zip を読み込む（設定 → セーブを読み込む → ファイルを選ぶ）
+const pickZip = async (path, label) => {
+  await page.click('#settings'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="import"]'); // 待つ：設定のポップアップが開く
+  await page.click('[data-act="import"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="file"]'); // 待つ：読み込みのポップアップが開く
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act="file"]')]); // 待つ：ファイルを選ぶ画面が開く
+  await chooser.setFiles(path);
+  await page.waitForSelector('#modal-root', { state: 'hidden' }); // 待つ：読み込んで、ポップアップが閉じる
+  await page.waitForSelector('#pet-card img'); // 待つ：おへやが開き直す
+  check(r, label, (await page.textContent('#pet-card')).includes('むかし') && (await page.getAttribute('#pet-card img', 'src'))?.startsWith('blob:'));
+};
+await pickZip(zipPath, '書き出した zip を読み込むと、相棒と絵が戻る');
+
+// 7. PC で解凍して、フォルダごと圧縮し直した zip（deflate・フォルダの中）も読める
+{
+  const files = Object.entries(await page.evaluate(async b64 => {
+    const { readZip } = await import('/js/zip.js');
+    const files = await readZip(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]));
+    const out = {}; for (const [n, d] of files) { let s = ''; for (const x of d) s += String.fromCharCode(x); out[n] = btoa(s); } return out;
+  }, zipBytes.toString('base64'))).map(([n, b64]) => [`セーブ/${n}`, Buffer.from(b64, 'base64')]);
+  const parts = [], dir = []; let off = 0;
+  for (const [n, data] of files) {
+    const name = Buffer.from(n), comp = zlib.deflateRawSync(data), crc = zlib.crc32(data);
+    const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(0x0800, 6); l.writeUInt16LE(8, 8); l.writeUInt32LE(crc, 14); l.writeUInt32LE(comp.length, 18); l.writeUInt32LE(data.length, 22); l.writeUInt16LE(name.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10); c.writeUInt32LE(crc, 16); c.writeUInt32LE(comp.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
+    parts.push(l, name, comp); dir.push(c, name); off += 30 + name.length + comp.length;
+  }
+  const d = Buffer.concat(dir), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(d.length, 12); end.writeUInt32LE(off, 16);
+  const { OUT } = await import('./helpers.mjs'), p = OUT + 'save-rezipped.zip';
+  fs.writeFileSync(p, Buffer.concat([...parts, d, end]));
+  await pickZip(p, '圧縮し直した zip（フォルダの中）も読み込める');
+}
 
 finish(r, errors);
 await close();

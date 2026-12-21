@@ -135,10 +135,9 @@ try {
 
   // 設定：セーブの書き出しと読み込み
   await page.click('#settings'); await waitForModalSelector('[data-act="export"]'); // 待つ：設定のポップアップが開く
-  await page.click('[data-act="export"]'); await waitForModalSelector('#save-text'); // 待つ：書き出しのポップアップが開き、セーブの文字が入る
-  const save = await page.inputValue('#save-text');
-  check(r, 'セーブを文字で書き出せる', save.length > 100, `${save.length} 文字`);
-  await page.click('.sheet-close');
+  { const [download] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('[data-act="export"]')]); // 待つ：zip のダウンロードが始まる
+    check(r, 'セーブを zip のファイルで書き出せる（設計書 3.18。中身は tests/save.mjs で確かめる）', /^oekaki-kurashi-save-\d{8}-\d{4}\.zip$/.test(download.suggestedFilename()), download.suggestedFilename()); }
+  await waitForModalSelector('[data-act="ok"]'); await page.click('[data-act="ok"]'); await waitForModalClosed(); // 待つ：書き出したことの知らせが開く → 閉じる
 
   // 設定 → 法的表示：コラボの相棒と、ライブラリ・フォントなどが並び、もどれる
   await page.click('#settings'); await waitForModalSelector('[data-act="legal"]'); // 待つ：設定のポップアップが開く
