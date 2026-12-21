@@ -16,9 +16,10 @@ const personality = () => PERSONALITIES.find(p => p.id === state.pet?.personalit
 const house = () => HOUSES.find(h => h.id === state.house) || HOUSES[0];
 const isPhone = () => matchMedia('(max-width: 640px)').matches;
 // セーブ：失敗したら、最初の1回だけ短く知らせ、失敗している間は設定ボタンに印を付ける（設計書 2.5）
-let saveFailing = false;
+let saveFailing = false, lowSpaceTest = false; // lowSpaceTest：開発用。保存できる場所が少ないふり
 async function persist(notify = true) {
   const failed = (await S.save(state)) === 'failed';
+  S.checkSpace(); // 保存できる場所の残りを測り直す（待たない。設計書 3.18）
   if (failed && !saveFailing && notify) toast('セーブできませんでした');
   if (failed !== saveFailing) { saveFailing = failed; $('#settings').classList.toggle('warn', failed); }
   return !failed;
@@ -40,6 +41,16 @@ async function checkSave() {
     // 書き出しは、続きから遊ぶ人だけ（はじめての人は、まだ残すものがない）
     onAct: a => { if (a === 'export') exportSave(); else closeModal(); done(); },
   }));
+}
+
+// しばらく続けて遊んでくれた人（3日目から）に、一度だけ書き出しをすすめる（設計書 3.18）
+async function suggestBackup() {
+  if (!S.shouldSuggestBackup(state) || modalOpen()) return;
+  state.backupSuggested = true; await persist();
+  modal(`<h2>描いた絵を残しておこう</h2><p class="note">ここまでの暮らしと描いた絵は、このブラウザの中に保存しています。ブラウザのデータを消したり、スマホを替えたりすると、なくなってしまいます。</p><p class="note">セーブを書き出しておくと、あとから続きを読み込めます。設定の「セーブを書き出す」からも、いつでもできます。</p>
+    <button class="btn primary wide" data-act="export">いまのセーブを書き出す</button><button class="btn wide" data-act="later">あとで</button>`, {
+    onAct: a => { if (a === 'export') exportSave(); else closeModal(); },
+  });
 }
 
 // ---- 相棒のセリフ（短く、くだけた話し言葉） ----
@@ -80,6 +91,8 @@ async function init() {
   go('room');
   await splashReady(state.started ? state.pet?.image : null);
   await checkSave();
+  S.askToKeep(); // できるだけ長く残してもらう（設計書 3.18）
+  suggestBackup();
   setInterval(loop, 1000); // 時間が進むのは、タップしてはじめてから
   if (!state.started) startFlow();
   document.body.dataset.ready = '1'; // 起動が終わった印（テストはこれを待ってから確かめる）
@@ -569,6 +582,7 @@ function sleep() {
         document.body.classList.remove('night');
         go('room'); // 朝の光に変える
         if (state.care.status !== 'gone') say('pet', pick(LINES.morning));
+        suggestBackup();
       }, 900);
     },
   });
@@ -823,6 +837,7 @@ function settings() {
       <button class="btn wide" data-act="dbg-coins">コイン ＋1000</button>
       <button class="btn wide" data-act="dbg-cafe">お店を小さな店に戻す（広げたコインは戻る）</button>
       <button class="btn wide" data-act="dbg-day">次の日にする</button>
+      <button class="btn wide" data-act="dbg-lowspace">${lowSpaceTest ? '保存できる場所が少ないふりをやめる' : '保存できる場所が少ないふりをする（自分で描けなくなる）'}</button>
       <button class="btn wide" data-act="dbg-savefail">${saveFailing ? 'セーブの失敗をやめる' : 'セーブの失敗をためす'}</button>
     </div></details>` : ''}`, {
     onAct: async a => {
@@ -832,6 +847,7 @@ function settings() {
       if (a === 'import') importSave();
       if (a === 'legal') legal(view);
       // 開発用：ハラハラモードの出来事などを、待たずに試す
+      if (a === 'dbg-lowspace') { lowSpaceTest = !lowSpaceTest; S.setLowSpaceForTest(lowSpaceTest); toast(lowSpaceTest ? '保存できる場所が少ないふりをします' : 'ふりをやめました'); return view(); }
       if (a === 'dbg-savefail') {
         const on = !$('#settings').classList.contains('warn');
         S.setSaveFailForTest(on);
@@ -855,6 +871,7 @@ function settings() {
         }
         if (a === 'dbg-day') { S.nextDay(state); toast(`${state.day}日目にしました`); if (page === 'room') go('room'); }
         closeModal(); syncPet(); await persist(); renderHUD();
+        if (a === 'dbg-day') suggestBackup();
       }
       if (a === 'reset') {
         modal(`<h2>最初からやり直す？</h2><p class="note">相棒、コイン、バッグの中身、買ったおうち、作ったメニューや商品、スケッチブック、設定まで、すべて消えて、はじめて開いたときと同じ状態に戻ります。先にセーブを書き出しておくと安心です。</p><div class="row-end"><button class="btn" data-act="close">やめる</button><button class="btn danger" data-act="yes">すべて消してやり直す</button></div>`, {

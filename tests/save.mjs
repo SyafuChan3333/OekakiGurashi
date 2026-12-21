@@ -120,5 +120,15 @@ await pickZip(zipPath, '書き出した zip を読み込むと、相棒と絵が
   await pickZip(p, '圧縮し直した zip（フォルダの中）も読み込める');
 }
 
+// 8. 保存できる場所が残り少ないときは、自分で描く・見本を見せるが押せない（魔法のペンは選べる）
+await page.evaluate(async () => (await import('/js/store.js')).setLowSpaceForTest(true));
+await page.click('[data-a="remodel"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="slot"][data-id="wall1"]'); // 待つ：模様替えが開く
+await page.click('[data-act="slot"][data-id="wall1"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="new"]'); // 待つ：ポスターの一覧が開く
+await page.click('[data-act="new"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="self"]'); // 待つ：描き方を選ぶポップアップが開く
+check(r, '保存できる場所が少ないときは、自分で描けない（わけを添える）', await page.locator('[data-act="self"]:disabled').count() && (await page.textContent('.sheet')).includes('残り少ない'));
+await page.click('[data-act="pen"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="sample"]'); // 待つ：魔法のペンの一覧が開く
+check(r, '魔法のペンの絵は選べるが、見本を見せるは押せない', await page.locator('[data-act="sample"]:disabled').count() && await page.locator('[data-act="pick"]:not(:disabled)').count());
+await page.evaluate(async () => (await import('/js/store.js')).setLowSpaceForTest(false));
+
 finish(r, errors);
 await close();
