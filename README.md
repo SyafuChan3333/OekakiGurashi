@@ -99,11 +99,12 @@ URL に `?debug` を付けたときだけ、設定のいちばん下に「開発
 
 ## 開発
 
-設計書は `docs/design.md`、ファイル構成・決まりごと・作業の流れは `CLAUDE.md`、artifacts でのプレビューのしかたは `preview/README.md` にまとめています。
+設計書は `docs/design.md`、ファイル構成・決まりごと・作業の流れは `CLAUDE.md` にまとめています。artifacts でプレビューするときの載せ方は `preview/README.md` にあります（ふだんは使いません）。
 
 ```
 npm install && npx playwright install chromium   # 初回だけ
 npm test                                         # ルール・通しプレイ・ミニゲームの自動確認
+npm run serve                                    # http://localhost:8765/ で触って確かめる（?debug で開発用ボタン）
 ```
 
 素材のクレジットは `public/assets/audio/CREDITS.txt` と `public/vendor/THREE-LICENSE.txt` にあります。
