@@ -130,5 +130,32 @@ await page.click('[data-act="pen"]'); await page.waitForSelector('#modal-root:no
 check(r, '魔法のペンの絵は選べるが、見本を見せるは押せない', await page.locator('[data-act="sample"]:disabled').count() && await page.locator('[data-act="pick"]:not(:disabled)').count());
 await page.evaluate(async () => (await import('/js/store.js')).setLowSpaceForTest(false));
 
+// 9. しまう → また使う → すてる（設計書 3.18）。すてた絵は、次の保存で images からも消える
+const M = s => `#modal-root:not([hidden]) ${s}`;
+// 8 のポップアップを閉じる（魔法のペンの一覧を閉じると、ポスターの一覧に戻るので、閉じきるまで押す）
+for (let i = 0; i < 4 && await page.locator('#modal-root:not([hidden])').count(); i++) { await page.click('.sheet-close'); await page.waitForTimeout(200); } // 待つ：閉じたあと、前の画面が開き直すかどうか（暫定：秒数）
+await page.waitForSelector('#modal-root', { state: 'hidden' }); // 待つ：ポップアップが閉じきる
+await page.click('[data-a="remodel"]'); await page.waitForSelector(M('[data-id="wall1"]')); // 待つ：模様替えが開く
+await page.click('[data-id="wall1"]'); await page.waitForSelector(M('[data-act="away"]')); // 待つ：ポスターの一覧が開く
+await page.click('[data-act="away"]'); await page.waitForSelector(M('[data-act="put"]')); // 待つ：しまう絵を選ぶ画面が開く
+await page.locator('[data-act="put"]').first().click(); await page.waitForSelector(M('[data-act="new"]')); // 待つ：しまって、ポスターの一覧に戻る
+check(r, 'しまうと、ポスターの一覧から外れる', !(await page.locator('.pen-grid [data-act="put"]').count()));
+await page.click('.sheet-close'); await page.waitForSelector('#modal-root', { state: 'hidden' });
+await page.click('#sketchbook-btn'); await page.waitForSelector(M('.sketch-grid'));
+const stored = page.locator('.sketch-grid .pen-item', { hasText: 'しまってある' });
+check(r, 'しまった絵は、スケッチブックに「しまってある」と並ぶ', await stored.count() === 1);
+await stored.click(); await page.waitForSelector(M('[data-act="restore"]')); // 待つ：絵の画面が開く
+await page.click('[data-act="restore"]'); await page.waitForSelector(M('.sketch-grid')); // 待つ：戻して、スケッチブックに戻る
+check(r, '「また使う」で、ポスターの一覧に戻る', !(await page.locator('.sketch-grid .pen-item', { hasText: 'しまってある' }).count()));
+const keysBefore = (await readDb()).keys.length;
+await page.locator('.sketch-grid .pen-item', { hasText: 'ポスター' }).filter({ has: page.locator('.self-mark') }).first().click(); await page.waitForSelector(M('[data-act="throw"]')); // 待つ：絵の画面が開く
+await page.click('[data-act="throw"]'); await page.waitForSelector(M('[data-act="save-throw"]')); // 待つ：すてる確かめが開く
+check(r, 'すてる確かめに、ダウンロードしてからすてるがある', (await page.textContent('.sheet')).includes('もとに戻せません'));
+const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('[data-act="save-throw"]')]); // 待つ：絵のダウンロードが始まる
+await page.waitForSelector(M('.sketch-grid')); // 待つ：すてて、スケッチブックに戻る
+check(r, 'ダウンロードしてからすてると、PNG が保存される', /\.png$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+const keysAfter = (await readDb()).keys.length;
+check(r, 'すてた絵は、保存したときに images からも消える', keysAfter < keysBefore, `${keysBefore} → ${keysAfter}`);
+
 finish(r, errors);
 await close();

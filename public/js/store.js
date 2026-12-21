@@ -2,6 +2,8 @@
 import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, WALKS, WALK_TIERS, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
 
 const KEY = 'oekaki-kurashi-v2';
+// 描いた物の id。同じ時刻に2つ作っても、かぶらないように乱数を足す（しまった物とも、かぶらないように）
+const uid = head => head + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 export const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
 
 export function newState() {
@@ -33,6 +35,7 @@ export function newState() {
     served: 0,
     memories: [],         // 手直し前の絵・お別れした子（スケッチブックに並ぶ。名前は互換のため memories のまま）
     backupSuggested: false, // 書き出しのおすすめ（3日目。設計書 3.18）を出したか
+    stored: [],           // しまった物 [{ list: 'menu' | 'shop' | 飾りの大きさ, item }]（スケッチブックに残る。設計書 3.18）
     sound: true,          // 音のオン・オフ（BGM と効果音の両方）
     bgmVolume: 0.5,
     seVolume: 0.7,
@@ -87,7 +90,7 @@ function adopt(id, blob) {
 function takeNewPictures(s) {
   eachString(s, v => {
     if (!isData(v)) return;
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), blob = dataToBlob(v);
+    const id = uid(''), blob = dataToBlob(v);
     pics.waiting.set(id, { blob, data: v });
     return adopt(id, blob);
   });
@@ -187,8 +190,13 @@ export async function save(s) {
     await new Promise((res, rej) => {
       // 新しい絵とセーブ本体を、1つのまとまりで入れる（片方だけ入ることがないように）
       const t = db.transaction(['kv', 'images'], 'readwrite');
-      for (const [id, { blob }] of waiting) t.objectStore('images').put(blob, id);
-      t.objectStore('kv').put(bodyOf(s), 'state');
+      const body = bodyOf(s), used = new Set();
+      eachString(body, v => { if (v.startsWith(IMG)) used.add(v.slice(IMG.length)); });
+      const images = t.objectStore('images');
+      for (const [id, { blob }] of waiting) images.put(blob, id);
+      t.objectStore('kv').put(body, 'state');
+      // どこからも指されていない絵（すてた絵など）を消す。保存できる場所が、すぐ空く
+      images.getAllKeys().onsuccess = e => { for (const key of e.target.result) if (!used.has(key)) images.delete(key); };
       t.oncomplete = res;
       t.onerror = () => rej(t.error);
       t.onabort = () => rej(t.error); // 容量が足りないときは abort になる
@@ -236,13 +244,14 @@ export function upgrade(s) {
   }
   delete s.posters; delete s.poster;
   s.bag ??= {};
+  s.stored ??= [];
   s.bgmVolume ??= 0.5; s.seVolume ??= s.volume ?? 0.7; // 以前は音量が1つだった
   delete s.food; delete s.volume;
   return s;
 }
 
 // ---- 上限（いっぱいのときは、描く前に止める。描き終わってから入らない、をなくす） ----
-// 上限の数と、いっぱいのときの扱いは未決（設計書 8章）
+// いっぱいのときは「しまう」で空ける（しまった物はスケッチブックに残り、また使える。設計書 3.9）
 export const MENU_MAX = 12, SHOP_MAX = 24;
 export const menuFull = s => s.cafe.menu.length >= MENU_MAX;
 export const shopFull = s => shopItems(s).length >= SHOP_MAX;
@@ -319,14 +328,16 @@ export function buyItem(s, id) {
 export function addShopItem(s, { kind, toy, name, image, self }) {
   if (shopFull(s)) throw Error(`商品は${SHOP_MAX}個までです`);
   const base = NEW_ITEM_PRICE[kind];
-  const it = { id: 's-' + Date.now().toString(36), kind, name, image, self, drawnDay: s.day, drawnAt: Date.now(), price: self ? Math.round(base * SELF_DISCOUNT) : base, ...(kind === 'toy' ? { toy } : {}) };
+  const it = { id: uid('s-'), kind, name, image, self, drawnDay: s.day, drawnAt: Date.now(), price: self ? Math.round(base * SELF_DISCOUNT) : base, ...(kind === 'toy' ? { toy } : {}) };
   s.shop.push(it);
   return it;
 }
-export const bagItems = (s, kind) => shopItems(s).filter(x => x.kind === kind && s.bag[x.id] > 0);
+// バッグの中身は、しまった商品でも使える（お店に並ばなくなるだけ）
+const bagItem = (s, id) => shopItems(s).find(x => x.id === id) ?? s.stored.find(x => x.list === 'shop' && x.item.id === id)?.item;
+export const bagItems = (s, kind) => [...shopItems(s), ...s.stored.filter(x => x.list === 'shop').map(x => x.item)].filter(x => x.kind === kind && s.bag[x.id] > 0);
 export function useFood(s, id) {
   const no = canAct(s); if (no) throw Error(no);
-  const it = shopItems(s).find(x => x.id === id);
+  const it = bagItem(s, id);
   if (!it || !(s.bag[id] > 0)) throw Error('バッグに入っていません');
   s.bag[id]--;
   gain(s, 'hunger', 30);
@@ -336,7 +347,7 @@ export function useFood(s, id) {
 }
 export function toyFor(s, id) {
   const no = canAct(s); if (no) throw Error(no);
-  const it = shopItems(s).find(x => x.id === id);
+  const it = bagItem(s, id);
   if (!it || !(s.bag[id] > 0)) throw Error('バッグに入っていません');
   return it;
 }
@@ -457,7 +468,7 @@ function farewell(s) {
 }
 // 新しい相棒を迎え直す。おうちと、その中の飾り（設計書 3.12）、お店、思い出などはそのまま残す
 export function startOver(s) {
-  const keep = { shop: s.shop, bag: s.bag, coins: s.coins, house: s.house, owned: s.owned, decor: s.decor, placed: s.placed, cafe: s.cafe, memories: s.memories, served: s.served, sound: s.sound, bgmVolume: s.bgmVolume, seVolume: s.seVolume, day: s.day, phase: s.phase };
+  const keep = { shop: s.shop, bag: s.bag, coins: s.coins, house: s.house, owned: s.owned, decor: s.decor, placed: s.placed, cafe: s.cafe, memories: s.memories, stored: s.stored, served: s.served, sound: s.sound, bgmVolume: s.bgmVolume, seVolume: s.seVolume, day: s.day, phase: s.phase };
   Object.assign(s, newState(), keep);
 }
 
@@ -522,7 +533,7 @@ export function nextGuest(s) {
 }
 export function addDish(s, { name, cat, image, self, price }) {
   if (menuFull(s)) throw Error(`メニューは${MENU_MAX}品までです`);
-  const m = { id: 'm-' + Date.now().toString(36), name, cat, price, image, self, drawnDay: s.day, sold: 0 };
+  const m = { id: uid('m-'), name, cat, price, image, self, drawnDay: s.day, sold: 0 };
   s.cafe.menu.push(m);
   m.drawnAt = Date.now(); // 描いた時刻（スケッチブックの並べ替え用：設計書 2.6）
   return m;
@@ -554,7 +565,7 @@ export function addDecor(s, slot, { image, self, pen = null }) {
   const same = !self && pen && list.find(x => x.pen === pen);
   if (same) { place(s, slot, same.id); return same; }
   if (decorFull(s, slot.size)) throw Error(`${SLOT_SIZES[slot.size].label}は${DECOR_MAX}までです`);
-  const it = { id: 'd-' + Date.now().toString(36), image, self, drawnDay: s.day, drawnAt: Date.now(), ...(pen ? { pen } : {}) };
+  const it = { id: uid('d-'), image, self, drawnDay: s.day, drawnAt: Date.now(), ...(pen ? { pen } : {}) };
   list.push(it);
   place(s, slot, it.id);
   return it;
@@ -593,15 +604,68 @@ export function moveHouse(s, id) {
 // 並ぶのは：いまの相棒・描き直す前の相棒・お別れした子・自分で足した料理と商品・ポスター
 // はじめからある料理と商品は、遊ぶ人が描いたものではないので並べない（描いた日を持たないもので見分ける）
 // 保存・共有できるのは自分で描いた絵だけ（self が true のもの。わからないものはできない：設計書 2.7）
+// ---- しまう（設計書 3.18）：メニュー・コンビニの商品（自分で足したもの）・飾りを一覧から外す。スケッチブックに残り、また使える ----
+// list：'menu'（カフェのメニュー）・'shop'（コンビニ）・飾りの大きさ（small など）
+const LISTS = {
+  menu: { items: s => s.cafe.menu, full: s => menuFull(s) },
+  shop: { items: s => s.shop, full: s => shopFull(s) },
+  ...Object.fromEntries(Object.keys(SLOT_SIZES).map(k => [k, { items: s => s.decor[k], full: s => decorFull(s, k) }])),
+};
+// しまえない理由（しまえるなら null）
+export function cantPutAway(s, list, id) {
+  if (list === 'menu' && id === s.cafe.picked && s.cafe.step !== 'order') return 'いま作っている料理はしまえません';
+  return LISTS[list].items(s).some(x => x.id === id) ? null : '見つかりません';
+}
+export function putAway(s, list, id) {
+  const no = cantPutAway(s, list, id); if (no) throw Error(no);
+  const items = LISTS[list].items(s), i = items.findIndex(x => x.id === id), [item] = items.splice(i, 1);
+  if (list === 'menu' && s.cafe.picked === id) s.cafe.picked = null;
+  if (list in SLOT_SIZES) for (const k of Object.keys(s.placed)) if (s.placed[k] === id) delete s.placed[k];
+  s.stored.push({ list, item });
+  return item;
+}
+// しまった物を、もとの一覧に戻す。いっぱいなら戻せない
+export const restoreFull = (s, id) => { const x = s.stored.find(x => x.item.id === id); return !!x && LISTS[x.list].full(s); };
+export function restore(s, id) {
+  const i = s.stored.findIndex(x => x.item.id === id);
+  if (i < 0) throw Error('見つかりません');
+  const { list, item } = s.stored[i];
+  if (LISTS[list].full(s)) throw Error('いっぱいなので戻せません');
+  s.stored.splice(i, 1);
+  LISTS[list].items(s).push(item);
+  return list;
+}
+// ---- すてる（設計書 3.18）：スケッチブックから本当に消す。一覧に並んでいる絵は、しまってからすてる。絵のファイルは次の保存で images から消える ----
+// ref：sketchbook の ref。すてられない理由（すてられるなら null）
+export function cantThrowAway(s, ref) {
+  if (!ref) return 'いまの相棒はすてられません';
+  if (ref.list && ref.list !== 'memories') return cantPutAway(s, ref.list, ref.id);
+  return null;
+}
+export function throwAway(s, ref) {
+  const no = cantThrowAway(s, ref); if (no) throw Error(no);
+  if (ref.list === 'memories') { s.memories.splice(ref.i, 1); return; }
+  if (!ref.stored) putAway(s, ref.list, ref.id);
+  const i = s.stored.findIndex(x => x.item.id === ref.id);
+  if (i < 0) throw Error('見つかりません');
+  const [{ list }] = s.stored.splice(i, 1);
+  if (list === 'shop') delete s.bag[ref.id]; // バッグの中の分もなくなる
+}
 export function sketchbook(s) {
   const list = [];
-  const add = (kind, it, day, note = '') => list.push({ kind, name: it.name || '', image: it.image, self: it.self === true, day: day ?? null, note, at: it.drawnAt ?? null });
+  // ref：すてるときに、どれかを指す（いまの相棒は持たない＝すてられない）。stored：しまってある（また使える）
+  const add = (kind, it, day, note = '', ref = null, stored = false) => list.push({ kind, name: it.name || '', image: it.image, self: it.self === true, day: day ?? null, note, at: it.drawnAt ?? null, ref, ...(stored ? { id: it.id, stored: true } : {}) });
   if (s.pet) add('pet', s.pet, s.pet.drawnDay ?? s.pet.createdDay);
-  for (const m of s.memories) add(m.kind === 'farewell' ? 'farewell' : 'before', m, m.day);
-  for (const m of s.cafe.menu) if (m.drawnDay != null || m.self) add('dish', m, m.drawnDay);
-  for (const it of s.shop) if (it.drawnDay != null || it.self) add(it.kind === 'toy' ? 'toy' : 'food', it, it.drawnDay);
+  s.memories.forEach((m, i) => add(m.kind === 'farewell' ? 'farewell' : 'before', m, m.day, '', { list: 'memories', i }));
+  for (const m of s.cafe.menu) if (m.drawnDay != null || m.self) add('dish', m, m.drawnDay, '', { list: 'menu', id: m.id });
+  for (const it of s.shop) if (it.drawnDay != null || it.self) add(it.kind === 'toy' ? 'toy' : 'food', it, it.drawnDay, '', { list: 'shop', id: it.id });
   for (const [size, list] of Object.entries(s.decor)) // 置いている物は種類の欄に添える
-    for (const p of list) add('decor', { ...p, name: SLOT_SIZES[size].label }, p.drawnDay, isPlaced(s, p.id) ? 'かざっている' : '');
+    for (const p of list) add('decor', { ...p, name: SLOT_SIZES[size].label }, p.drawnDay, isPlaced(s, p.id) ? 'かざっている' : '', { list: size, id: p.id });
+  // しまった物（魔法のペンのはじめからある料理も、戻せるように並べる）
+  for (const { list: l, item } of s.stored) {
+    const kind = l === 'menu' ? 'dish' : l === 'shop' ? (item.kind === 'toy' ? 'toy' : 'food') : 'decor';
+    add(kind, kind === 'decor' ? { ...item, name: SLOT_SIZES[l].label } : item, item.drawnDay, 'しまってある', { stored: true, id: item.id }, true);
+  }
   const key = x => [x.at == null ? 0 : 1, x.at ?? x.day ?? -1]; // 時刻がないものが先（古い側）
   return list.map((x, i) => ({ ...x, i }))
     .sort((a, b) => { const [ka, va] = key(a), [kb, vb] = key(b); return ka - kb || va - vb || a.i - b.i; })

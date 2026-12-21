@@ -298,6 +298,30 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, S.shopItems(mf).length === S.S
   check('お客さま全員に、待ちすぎのひとことがある', D.GUESTS.every(g => g.wait));
 }
 
+// しまう・また使う・すてる（設計書 3.18）
+{
+  const k = S.newState(); S.createPet(k, { name: 'k', personality: 'playful', image: 'x', self: true });
+  const wall = { id: 'wall1', size: 'wall' };
+  const p = S.addDecor(k, wall, { image: 'data:p', self: true });
+  const it = S.addShopItem(k, { kind: 'food', name: 'f', image: 'data:f', self: true }); k.bag[it.id] = 2;
+  const dish = k.cafe.menu[0];
+  S.putAway(k, 'wall', p.id); S.putAway(k, 'shop', it.id); S.putAway(k, 'menu', dish.id);
+  check('しまうと一覧から外れ、置き場所からもはずれる', !k.decor.wall.length && !k.placed.wall1 && !k.shop.length && !k.cafe.menu.some(m => m.id === dish.id) && k.stored.length === 3);
+  check('しまった商品も、バッグの中の分は使える', S.bagItems(k, 'food').some(x => x.id === it.id) && (S.useFood(k, it.id), k.bag[it.id] === 1));
+  const sk = S.sketchbook(k);
+  check('しまった物はスケッチブックに「しまってある」と並ぶ（はじめからある料理も）', ['data:p', 'data:f', dish.image].every(img => sk.some(x => x.image === img && x.stored && x.note === 'しまってある')));
+  S.restore(k, dish.id);
+  check('また使うと、もとの一覧に戻る', k.cafe.menu.some(m => m.id === dish.id) && k.stored.length === 2);
+  k.cafe.picked = dish.id; k.cafe.step = 'made';
+  check('いま作っている料理はしまえない', !!S.cantPutAway(k, 'menu', dish.id));
+  check('いまの相棒はすてられない', !!S.cantThrowAway(k, S.sketchbook(k).find(x => x.kind === 'pet').ref));
+  S.throwAway(k, S.sketchbook(k).find(x => x.image === 'data:f').ref);
+  check('しまった商品をすてると、バッグの中の分もなくなる', !k.stored.some(x => x.item.id === it.id) && !(it.id in k.bag));
+  const p2 = S.addDecor(k, wall, { image: 'data:p2', self: true });
+  S.throwAway(k, S.sketchbook(k).find(x => x.image === 'data:p2').ref);
+  check('一覧に並んでいる飾りをすてると、置き場所からも一覧からも消え、しまった物にも残らない', !k.decor.wall.some(x => x.id === p2.id) && !k.placed.wall1 && !k.stored.some(x => x.item.id === p2.id));
+}
+
 const ng = results.filter(r => !r).length;
 console.log(ng ? `\n${ng} 件 NG` : '\nすべて ok');
 process.exitCode = ng ? 1 : 0;
