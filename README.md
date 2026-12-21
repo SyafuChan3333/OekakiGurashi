@@ -105,6 +105,7 @@ URL に `?debug` を付けたときだけ、設定のいちばん下に「開発
 npm install && npx playwright install chromium   # 初回だけ
 npm test                                         # ルール・通しプレイ・ミニゲームの自動確認
 npm run serve                                    # http://localhost:8765/ で触って確かめる（?debug で開発用ボタン）
+npm run share                                    # スマホで触って確かめる（cloudflared の一時トンネル。CLAUDE.md）
 ```
 
 素材のクレジットは `public/assets/audio/CREDITS.txt` と `public/vendor/THREE-LICENSE.txt` にあります。

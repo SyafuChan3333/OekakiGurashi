@@ -1,7 +1,7 @@
 // テスト用の小さな静的サーバー（依存なし）。public/ を配信する。単体で動かすと、ブラウザで確認できる：node tests/server.mjs → http://localhost:8765/
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // 配信するのは public/ だけ（GitHub Pages と同じ）
@@ -11,10 +11,13 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 export function startServer(port = 0) {
   return new Promise(resolve => {
     const server = createServer(async (req, res) => {
-      // 「/」は index.html として返す（中身だけでなく種類も。種類が index.html にならないと、ブラウザによっては表示されない）
-      const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '') || 'index.html';
       try {
-        const body = await readFile(join(ROOT, path));
+        // 「/」は index.html として返す（中身だけでなく種類も。種類が index.html にならないと、ブラウザによっては表示されない）
+        const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '') || 'index.html';
+        // public/ の外は返さない（スマホで確かめるとき、npm run share でインターネットに出すので）
+        const file = join(ROOT, path);
+        if (!file.startsWith(ROOT.endsWith(sep) ? ROOT : ROOT + sep)) throw Error('public/ の外');
+        const body = await readFile(file);
         res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' }); res.end(body);
       } catch { res.writeHead(404); res.end('not found'); }
     });

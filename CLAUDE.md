@@ -70,6 +70,17 @@
 - Windows では `node tests/server.mjs` を直接動かす（`npm run serve` を止めても、中の node がポートを使ったまま残ることがある）
 - 終わったらサーバーを止める
 
+### スマホで確かめる
+
+制作者のスマホは、手元の PC と同じ Wi-Fi につなげない。cloudflared の一時トンネルでインターネットに出し、QR コードで開いてもらう。
+
+- 初回だけ：`winget install Cloudflare.cloudflared`（アカウント・トークンは要らない）
+- `npm run share`（中身は `node tests/share.mjs`）。手元のサーバーとトンネルを一緒に立ち上げ、`https://….trycloudflare.com/?debug` を表示する。URL は毎回変わる。Windows ではこれも `node tests/share.mjs` を直接動かす
+  - 同じ URL を `tests/out/share-url.txt` に書くので、それを読んで QR コードの画像を作り、制作者に見せる（Hermes では python の `qrcode` で PNG にして、チャットに出す）
+  - つながるまで数十秒かかることがある。開けたかどうかを制作者に確かめる
+- 動いている間は、URL を知っている人なら誰でも開ける。サーバーは `public/` の外を返さないようにしてあるが、確かめ終わったらすぐ止める（Ctrl+C か、プロセスを止める）
+- `tests/server.mjs` を変えるときは、`public/` の外のファイルを返さないこと（`..%5c` などで外を指す URL が 404 になるか）を確かめる
+
 artifacts でのプレビューは、ふだんの作業では使わない（2026-12-21 に Hermes での作業へ移ったため）。必要になったときの載せ方は `preview/README.md` に残してある。
 
 ## 素材の権利
@@ -123,6 +134,7 @@ npm install            # 初回だけ（playwright）
 npx playwright install chromium   # 初回だけ。手元の Chrome を使うなら CHROME_PATH=/path/to/chrome
 npm test               # ルール → 通しプレイ → ミニゲーム
 npm run serve          # http://localhost:8765/ で手で確かめる（?debug で開発用ボタン）
+npm run share          # スマホで確かめる（cloudflared の一時トンネル。上の「スマホで確かめる」）
 ```
 
 - `tests/pen-history.mjs`：魔法のペンの「使った絵の記録」`tests/pen-history.txt` に、新しく使った絵を足す（`npm test` のはじめに動く。足されたらコミットに含める。設計書 6.1）
