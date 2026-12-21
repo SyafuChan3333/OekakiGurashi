@@ -113,7 +113,8 @@ check('和室の置き場所は3つ（壁・小・中）', S.houseSlots(ps).map(
       return [...(m.anchors || []).filter(a => !anchor(a)).map(a => `${id} の取り付け点 ${a}`), ...(m.parts || []).filter(n => !object.getObjectByName(n)).map(n => `${id} の部分 ${n}`)];
     });
     check('どの家具のモデルも、約束した取り付け点と部分を持っている', !bad.length, bad.join('、'));
-    const wrong = HOUSES.flatMap(h => {
+    const { CAFE } = await import('../public/js/data.js');
+    const wrong = [...HOUSES, { id: 'カフェ', ...CAFE }].flatMap(h => {
       const ids = (h.furniture || []).map(f => f.id || f.model), byId = new Map((h.furniture || []).map(f => [f.id || f.model, f]));
       return [
         ...(h.furniture || []).filter(f => !MODELS[f.model]).map(f => `${h.id}：モデル ${f.model} がない`),
@@ -122,7 +123,11 @@ check('和室の置き場所は3つ（壁・小・中）', S.houseSlots(ps).map(
         ...h.slots.filter(sl => sl.at && !(MODELS[byId.get(sl.at.furniture)?.model]?.anchors || []).includes(sl.at.anchor)).map(sl => `${h.id}：${sl.id} の at が指す取り付け点がない`),
       ];
     });
-    check('どのおうちも、置き場所が指す家具と取り付け点がある', !wrong.length, wrong.join('、'));
+    check('どのおうちもカフェも、置き場所が指す家具と取り付け点がある', !wrong.length, wrong.join('、'));
+    // カフェの置き場所（設計書 3.12）：おうちの置き場所と名前がかぶらない（かぶると、引っ越したときに同じ物が置かれる）
+    const houseIds = new Set(HOUSES.flatMap(h => h.slots.map(x => x.id)));
+    check('カフェの置き場所は、おうちの置き場所と名前がかぶらない', CAFE.slots.every(x => !houseIds.has(x.id)), CAFE.slots.map(x => x.id).join());
+    check('カフェの置き場所は、どの店の大きさでも壁と小の1つずつ', [0, 1, 2].every(level => S.cafeSlots({ cafe: { level } }).map(x => x.size).sort().join() === 'small,wall'));
     const { SHOP } = await import('../public/js/data.js');
     check('コンビニの内装の家具は、どれもモデルがある', SHOP.furniture.every(f => MODELS[f.model]), SHOP.furniture.map(f => f.model).join());
   }

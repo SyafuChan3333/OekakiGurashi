@@ -93,7 +93,7 @@ function go(p) {
   page = p;
   world.setTimeOfDay(state.phase);
   if (p === 'room') { world.showRoom(house(), S.roomDecor(state, house())); setScene('room'); }
-  if (p === 'cafe') { world.showCafe(state.cafe.level); setScene('cafe'); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
+  if (p === 'cafe') { world.showCafe(state.cafe.level, S.cafeDecor(state)); setScene('cafe'); syncCafe(); say('guest', esc(S.guest(state).ask), 0); }
   if (p === 'walk') { world.showOutdoor(walk.stage === 'front' ? 'front' : walk.w.look); setScene('walk'); }
   if (p === 'shop') { world.showShop(); world.setGuest(penSrc('companion', SHOP_CLERK)); setScene('shop'); say('guest', 'いらっしゃいませ〜', 2500); }
   if (p === 'house') { houseView = HOUSES.findIndex(h => h.id === state.house); world.showRoom(HOUSES[houseView], S.roomDecor(state, HOUSES[houseView])); }
@@ -337,10 +337,7 @@ async function touchUp() {
 function remodelMenu() {
   const slots = S.houseSlots(state);
   modal(`<h2>模様替え</h2><div class="list">
-    ${slots.map(sl => {
-      const it = S.placedItem(state, sl);
-      return `<button class="btn wide slot-btn" data-act="slot" data-id="${sl.id}">${it ? `<img src="${it.image}" alt="" draggable="false">` : icon('frame', 20)} ${esc(sl.name)}<small>${SLOT_SIZES[sl.size].name}</small></button>`;
-    }).join('')}
+    ${slots.map(slotButton).join('')}
     <button class="btn wide" data-act="move">${icon('house', 20)} 引っ越し先を見る</button>
   </div>`, {
     onAct: async (a, el) => {
@@ -351,6 +348,13 @@ function remodelMenu() {
     },
   });
 }
+// 置き場所のボタン（おへやとお店の模様替えで同じ形）
+const slotButton = sl => {
+  const it = S.placedItem(state, sl);
+  return `<button class="btn wide slot-btn" data-act="slot" data-id="${sl.id}">${it ? `<img src="${it.image}" alt="" draggable="false">` : icon('frame', 20)} ${esc(sl.name)}<small>${SLOT_SIZES[sl.size].name}</small></button>`;
+};
+// いまの場所（おへや・カフェ）の置き場所の絵を、置き直す
+const refreshDecor = () => world.setDecor(page === 'cafe' ? S.cafeDecor(state) : S.roomDecor(state, house()));
 // ---- 置き場所（設計書 3.12。ためておくのは 3.9 のポスターと同じ）：描いたものはためておき、どれを置くか選ぶ ----
 function decorMenu(slot) {
   const size = SLOT_SIZES[slot.size], label = size.label;
@@ -367,15 +371,15 @@ function decorMenu(slot) {
     wide: true,
     onAct: async (a, el) => {
       // ほかの置き場所からはずれることもあるので、置き場所は全部置き直す
-      if (a === 'put') { S.place(state, slot, el.dataset.id); world.setDecor(S.roomDecor(state, house())); closeModal(); await persist(); }
-      if (a === 'off') { S.place(state, slot, null); world.setDecor(S.roomDecor(state, house())); closeModal(); await persist(); }
+      if (a === 'put') { S.place(state, slot, el.dataset.id); refreshDecor(); closeModal(); await persist(); }
+      if (a === 'off') { S.place(state, slot, null); refreshDecor(); closeModal(); await persist(); }
       if (a === 'new') {
         closeModal();
         const gallery = slot.size === 'wall' ? PEN.poster : PEN.decor.filter(d => d.size === slot.size);
         const r = await drawFlow({ title: `${slot.name}の${label}`, gallery });
         if (!r) return decorMenu(slot);
         S.addDecor(state, slot, { image: r.image, self: r.self, pen: r.pen?.src || null });
-        world.setDecor(S.roomDecor(state, house()));
+        refreshDecor();
         if (r.self) say('pet', 'きみの絵だ！ かざってくれたんだ');
         await persist();
       }
@@ -661,15 +665,17 @@ async function newDish() {
     },
   });
 }
-// ---- お店の模様替え（設計書 3.12。カフェの置き場所はここに並べる。いまは広げるだけ） ----
+// ---- お店の模様替え（設計書 3.12）：カフェの置き場所と、お店を広げる ----
 function cafeRemodelMenu() {
   modal(`<h2>お店の模様替え</h2><div class="list">
+    ${S.cafeSlots(state).map(slotButton).join('')}
     <button class="btn wide" data-act="expand">${icon('shop', 20)} お店を広げる</button>
   </div>`, {
-    onAct: a => {
+    onAct: (a, el) => {
       if (a === 'close') return;
       closeModal();
       if (a === 'expand') expandMenu();
+      if (a === 'slot') decorMenu(S.cafeSlots(state).find(x => x.id === el.dataset.id));
     },
   });
 }
@@ -678,7 +684,7 @@ function expandMenu() {
   modal(`<h2>お店を広げる</h2><p class="note">いま：${CAFE_LEVELS[lv].name}${next ? `<br>つぎ：${next.name}（${next.price.toLocaleString()}コイン・売上が少し上がる）` : '<br>これ以上は広げられません'}</p>${next ? `<button class="btn primary wide" data-act="ok" ${state.coins < next.price ? 'disabled' : ''}>広げる</button>` : ''}`, {
     onAct: async a => {
       if (a !== 'ok') return;
-      S.expandCafe(state); closeModal(); world.showCafe(state.cafe.level); syncCafe(); syncPet(); toast(`${CAFE_LEVELS[state.cafe.level].name}になりました`); await persist(); renderHUD();
+      S.expandCafe(state); closeModal(); world.showCafe(state.cafe.level, S.cafeDecor(state)); syncCafe(); syncPet(); toast(`${CAFE_LEVELS[state.cafe.level].name}になりました`); await persist(); renderHUD();
     },
   });
 }

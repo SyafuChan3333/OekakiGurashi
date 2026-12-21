@@ -2,7 +2,7 @@
 // 絵（相棒・お客さま・料理）は板に貼って、いつもカメラのほうを向かせる。
 import * as THREE from './three.js';
 import { onDrag } from './input.js';
-import { SLOT_SIZES, SLOT_WIDE, SHOP } from './data.js';
+import { SLOT_SIZES, SLOT_WIDE, SHOP, CAFE } from './data.js';
 import { buildModel } from './furniture.js';
 
 const texCache = new Map();
@@ -191,6 +191,101 @@ function plainShell(w, house) {
   w.box(0.1, 3.2, s, house.wall, -half, 1.6, 0);
   w.box(s, 0.25, 0.12, house.accent, 0, 0.12, -half + 0.08);
 }
+// カフェのつくり（設計書 3.12）：奥の壁と、増築であく入り口。二間の店はアーチの奥にもう一部屋、テラスのある店はガラス戸の外にテラス
+// 入り口の位置と大きさは data.js の CAFE（置き場所の位置もそれに合わせている）
+const CAFE_WALL = { accent: '#a9795a', h: 3.4, back: -2.65, t: 0.1 };
+// 増築の段階ごとの見た目（スマホでも変化がすぐわかるように、真ん中に出る物で変える）
+// 小さな店：落ち着いた色。二間の店：壁を暖かい色にして、腰壁と旗飾り・テーブルクロスで鮮やかに。テラスのある店：ガラス戸から日ざしが差し、床に光の窓
+const CAFE_LOOKS = [
+  { wall: '#e6eadb', floor: '#c9a77f', cloth: '#f3ead9' },
+  { wall: '#f6e6cc', floor: '#c99d70', cloth: '#f2a48e', wainscot: '#9fc79a', bunting: ['#e2603f', '#f1c45a', '#5f8fc4', '#7fae6a', '#e8a6a0'] },
+  { wall: '#fbeed6', floor: '#d4aa7a', cloth: '#f2a48e', wainscot: '#9fc79a', bunting: ['#e2603f', '#f1c45a', '#5f8fc4', '#7fae6a', '#e8a6a0'],
+    light: { hemi: 1.12, sun: 1.5, color: '#ffe2a8', mix: 0.5 }, sunbeam: true },
+];
+// 穴（アーチ・戸）をあけた壁の板。x0〜x1 の幅で、z は板の奥の面。holes：[{ x, w, h, arch }]（arch なら上が半円）
+function holedWall(w, { x0, x1, z, color, wainscot }, holes) {
+  const W = CAFE_WALL, shape = new THREE.Shape([[x0, 0], [x1, 0], [x1, W.h], [x0, W.h]].map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const o of holes) {
+    const r = o.w / 2, top = o.arch ? o.h - r : o.h, p = new THREE.Path();
+    p.moveTo(o.x - r, 0); p.lineTo(o.x + r, 0); p.lineTo(o.x + r, top);
+    if (o.arch) p.absarc(o.x, top, r, 0, Math.PI, false); else p.lineTo(o.x - r, top);
+    p.lineTo(o.x - r, 0);
+    shape.holes.push(p);
+  }
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: W.t, bevelEnabled: false, curveSegments: 16 }), new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+  m.position.z = z;
+  w.stage.add(m);
+  // 足もとの帯と、腰壁（あれば。上に細い縁）。穴のところは切る
+  let a0 = x0;
+  for (const [a, b] of [...holes.map(o => [o.x - o.w / 2, o.x + o.w / 2]).sort((p, q) => p[0] - q[0]), [x1, x1]]) {
+    if (a > a0) {
+      const cx = (a + a0) / 2, f = z + W.t;
+      w.box(a - a0, 0.25, 0.04, W.accent, cx, 0.125, f + 0.02);
+      if (wainscot) { w.box(a - a0, 1.0, 0.02, wainscot, cx, 0.5, f + 0.01); w.box(a - a0, 0.05, 0.05, '#fbf6ec', cx, 1.0, f + 0.025); }
+    }
+    a0 = b;
+  }
+}
+// ガラス戸と、その外のテラス（石の床・生け垣・空）。z は戸のある壁の板の奥の面
+function cafeTerrace(w, door, z) {
+  const W = CAFE_WALL, mid = z + W.t / 2;
+  const glass = new THREE.MeshStandardMaterial({ color: '#dff1f8', roughness: 0.2, transparent: true, opacity: 0.25 });
+  const g = new THREE.Mesh(new THREE.BoxGeometry(door.w, door.h, 0.02), glass);
+  g.position.set(door.x, door.h / 2, mid); w.stage.add(g);
+  for (const dx of [-door.w / 2, 0, door.w / 2]) w.box(0.06, door.h, 0.08, '#fbf6ec', door.x + dx, door.h / 2, mid);
+  w.box(door.w + 0.06, 0.06, 0.08, '#fbf6ec', door.x, door.h, mid);
+  w.box(5, 0.1, 4, '#d9d4c6', door.x, -0.05, z - 2);
+  w.box(5, 0.9, 0.5, '#7fb26a', door.x, 0.45, z - 3.2);
+  w.box(8, 3.3, 0.1, '#cfe6f2', door.x, 1.65, z - 4.5); // 空（奥の壁より上に出ないように）
+}
+function cafeShell(w, level, look) {
+  const { arch, door } = CAFE, W = CAFE_WALL, hasArch = level >= arch.level, hasDoor = level >= door.level;
+  holedWall(w, { x0: -9, x1: 9, z: W.back, color: look.wall, wainscot: look.wainscot }, [hasArch && { ...arch, arch: true }, hasDoor && door].filter(Boolean));
+  // 旗飾り：奥の壁の上に、ゆるく垂れた糸と三角の旗
+  if (look.bunting) {
+    const z = W.back + W.t + 0.06, sag = t => 3.05 - 0.18 * Math.sin(Math.PI * t);
+    for (const [x0, x1] of [[-2.6, 0.6], [0.6, 3.6]]) {
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n, x = x0 + (x1 - x0) * t, y = sag(t);
+        const flag = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 3), new THREE.MeshStandardMaterial({ color: look.bunting[(i + (x0 > 0 ? 2 : 0)) % look.bunting.length], roughness: 1 }));
+        flag.rotation.z = Math.PI; flag.position.set(x, y - 0.13, z); flag.scale.z = 0.15; w.stage.add(flag);
+      }
+      for (let i = 0; i < 8; i++) { const a = i / 8, b = (i + 1) / 8; w.stage.add(rodMesh(new THREE.Vector3(x0 + (x1 - x0) * a, sag(a), z), new THREE.Vector3(x0 + (x1 - x0) * b, sag(b), z), 0.008, '#8a6a48')); }
+    }
+  }
+  // 日ざし：ガラス戸（右）から、斜めに差しこむ光の筋と、床に落ちた窓の形の光
+  if (look.sunbeam) {
+    const patch = new THREE.MeshBasicMaterial({ color: '#fff8dc', transparent: true, opacity: 0.6, depthWrite: false });
+    // 床の光：窓の4つの枠の形を、手前左へのびた平行四辺形に
+    const px = 0.35, pz = 0.25, pw = 0.7, pd = 0.6, skew = -0.45; // スマホでも見える、真ん中の手前の床
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const g = new THREE.PlaneGeometry(pw, pd); g.rotateX(-Math.PI / 2);
+      const pos = g.attributes.position; for (let k = 0; k < pos.count; k++) pos.setX(k, pos.getX(k) + pos.getZ(k) * skew);
+      const m = new THREE.Mesh(g, patch); m.position.set(px + i * (pw + 0.07) + j * (pd + 0.07) * skew, 0.012, pz + j * (pd + 0.07)); m.renderOrder = -1; w.stage.add(m);
+    }
+    // 光の筋：上の右から床の光へ
+    for (const [dx, op] of [[0, 1], [0.7, 0.7], [-0.6, 0.55]]) {
+      const top = new THREE.Vector3(3.6 + dx, 3.4, -2.3), bot = new THREE.Vector3(0.6 + dx * 0.8, 0, 0.5);
+      w.stage.add(rodMesh(top, bot, 0.32, null, new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.15 * op, depthWrite: false, side: THREE.DoubleSide })));
+    }
+  }
+  // 二間の店：アーチの奥の部屋（床・奥の壁・左右の壁）
+  if (hasArch) {
+    const { w: rw, back } = arch.room, depth = W.back - back, x0 = arch.x - rw / 2, x1 = arch.x + rw / 2;
+    w.box(rw, 0.1, depth, '#c49f76', arch.x, -0.05, (W.back + back) / 2);
+    holedWall(w, { x0, x1, z: back - W.t, color: '#f0e2cf' }, []);
+    for (const s of [-1, 1]) w.box(0.1, W.h, depth, '#ead8c0', arch.x + s * rw / 2, W.h / 2, (W.back + back) / 2);
+  }
+  if (hasDoor) cafeTerrace(w, door, W.back);
+}
+// a から b へのびる棒（cafeShell の旗飾りの糸・光の筋）。material を渡せばそれを使う
+function rodMesh(a, b, r, color, material) {
+  const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 12, 1, true), material || new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return m;
+}
 // 時計の針（部分の名前 hour_hand・minute_hand）が指す時刻（時間帯ごと。8.5 は 8時半）。TIME_LIGHT と同じ並び（朝・昼・夕方）
 const CLOCK_HOURS = [8, 12.5, 17];
 // 屋根裏のロフトの梁の位置（x）と、天窓の位置（x と、床の上での奥行き z）。屋根の形は data.js の HOUSES（roof）
@@ -328,6 +423,7 @@ export class World {
     this.otherTables = null;
     this.queueReady = false;
     this.movers = null; this.strolling = false; // おさんぽの景色（流れる物）
+    if (this.lightBoost) { this.lightBoost = null; this.setTimeOfDay(this.time); }
     this.gift?.set(null);
     for (const o of [...this.stage.children]) {
       this.stage.remove(o);
@@ -359,6 +455,9 @@ export class World {
     const L = TIME_LIGHT[i] || TIME_LIGHT[1];
     this.hemi.color.set(L.sky); this.hemi.intensity = L.hemi;
     this.sun.color.set(L.sun); this.sun.intensity = L.sunI;
+    // 場所が足す光（テラスのある店の日ざしなど。CAFE_LOOKS の light）。場所を作り直すと消える（clearStage）
+    const B = this.lightBoost;
+    if (B) { this.hemi.intensity *= B.hemi; this.sun.intensity *= B.sun; this.sun.color.lerp(new THREE.Color(B.color), B.mix); }
   }
 
   // decor：置き場所と、そこに置いている絵 [{ slot, image }]（store.js の roomDecor）
@@ -374,8 +473,17 @@ export class World {
     (SHELL[house.id] || plainShell)(this, house);
     const placed = this.placeFurniture(house.furniture || []);
     this.applyTime();
-    // 置き場所：枠を用意して、置いている絵を貼る。家具の上の置き場所は、その家具の取り付け点の位置
-    for (const slot of house.slots) {
+    this.placeSlots(house.slots, placed);
+    this.setDecor(decor);
+    this.guest.set(null);
+    this.dish.set(null);
+    this.camBase = { pos: new THREE.Vector3(0, 2.6, s * 0.95), look: new THREE.Vector3(0, 0.8, -0.2) };
+    this.petPos.set(0, 0, 0.3);
+    this.petTarget.copy(this.petPos);
+  }
+  // 置き場所：枠を用意する（絵は setDecor で貼る）。家具の上の置き場所は、その家具の取り付け点の位置（placed は placeFurniture が返したもの）
+  placeSlots(slots, placed) {
+    for (const slot of slots) {
       const { h } = SLOT_SIZES[slot.size], [x, y, z] = slot.at ? placed.get(slot.at.furniture).anchor(slot.at.anchor).getWorldPosition(new THREE.Vector3()).toArray() : slot.pos;
       if (slot.size === 'wall') {
         const f = new WallFrame(h, h * SLOT_WIDE);
@@ -392,12 +500,6 @@ export class World {
         this.slots.set(slot.id, { card });
       }
     }
-    this.setDecor(decor);
-    this.guest.set(null);
-    this.dish.set(null);
-    this.camBase = { pos: new THREE.Vector3(0, 2.6, s * 0.95), look: new THREE.Vector3(0, 0.8, -0.2) };
-    this.petPos.set(0, 0, 0.3);
-    this.petTarget.copy(this.petPos);
   }
   // 立体の家具を置く（設計書 3.17）。list は data.js の HOUSES の furniture。置いた家具を id ごとに返す（置き場所の at から使う）
   placeFurniture(list) {
@@ -432,27 +534,30 @@ export class World {
 
   // ---- カフェ ----
   // 店全体ではなく、いま対応しているお客さまの席と相棒だけを映す（4.4）
-  showCafe(level) {
+  // 内装は data.js の CAFE（設計書 3.12）。増築の段階（level）で、奥の部屋（二間の店）とテラス（テラスのある店）が見えるようになる
+  // decor：置き場所と、そこに置いている絵（store.js の cafeDecor）
+  showCafe(level, decor = []) {
     if (this.failed) return;
     this.mode = 'cafe';
     this.clearStage();
     this.guest.set(null); // カフェのお客さまは actors（setQueue）。店員さんの絵を残さない
-    this.scene.background = new THREE.Color('#e6eadb');
-    this.box(12, 0.1, 12, '#c9a77f', 0, -0.05, 0);
-    this.box(12, 3.4, 0.1, '#e6eadb', 0, 1.7, -2.6);
-    // カウンターは右奥（左奥は、待っているお客さまの席）
-    this.box(3.2, 1.0, 0.8, '#a9795a', 2.7, 0.5, -2.0);
-    this.box(3.3, 0.08, 0.9, '#e8d6bb', 2.7, 1.04, -2.0);
+    const look = CAFE_LOOKS[Math.min(level, CAFE_LOOKS.length - 1)];
+    this.scene.background = new THREE.Color(look.wall);
+    this.box(18, 0.1, 8.65, look.floor, 0, -0.05, 1.675); // 床は奥の壁まで（奥の部屋とテラスの床は cafeShell）
+    cafeShell(this, level, look);
+    this.lightBoost = look.light || null; this.setTimeOfDay(this.time); // テラスのある店は、日ざしで明るく
+    const has = x => (x.level || 0) <= level;
+    const placed = this.placeFurniture(CAFE.furniture.filter(has));
+    this.placeSlots(CAFE.slots.filter(has), placed);
+    this.setDecor(decor);
     // テーブルは小さく低めに。お客さまはテーブルの横に立って全身が見えるようにする
-    this.cyl(0.5, 0.05, '#f3ead9', 0.15, 0.55, -0.35);
+    this.cyl(0.5, 0.05, look.cloth, 0.15, 0.55, -0.35);
     this.cyl(0.06, 0.53, '#5b4a3e', 0.15, 0.27, -0.35);
-    if (level >= 1) this.box(1.4, 1.6, 0.2, '#b9cfae', -2.6, 0.8, -2.4);
-    if (level >= 2) { this.cyl(0.9, 0.05, '#e1b7a8', 3.2, 2.6, -1.8); this.cyl(0.04, 2.6, '#5b4a3e', 3.2, 1.3, -1.8); }
     this.guest.group.position.set(1.15, 0, -0.55);
     this.dish.group.position.set(0.15, 0.57, -0.3);
     // 奥の席：小さなテーブルと、その横に立つお客さま（何人座るかは setOthers）
     this.otherTables = OTHER_SEATS.map(([x, z]) => {
-      const top = this.cyl(0.36, 0.05, '#f3ead9', x - 0.55, 0.5, z + 0.05), leg = this.cyl(0.05, 0.48, '#5b4a3e', x - 0.55, 0.25, z + 0.05);
+      const top = this.cyl(0.36, 0.05, look.cloth, x - 0.55, 0.5, z + 0.05), leg = this.cyl(0.05, 0.48, '#5b4a3e', x - 0.55, 0.25, z + 0.05);
       return [top, leg];
     });
 
@@ -633,6 +738,8 @@ export class World {
     const portrait = this.camera.aspect < 0.9;
     if (portrait) { off.multiplyScalar(this.mode === 'cafe' ? 1.95 : 1.25); if (this.mode === 'cafe') look.x -= 0.1;
       if (this.mode === 'shop') off.multiplyScalar(1.2); }
+    // 広い画面のカフェは、少し引いて、左右のアーチ・ガラス戸と上の壁の置き場所まで映す（設計書 3.12）
+    else if (this.mode === 'cafe') { off.multiplyScalar(1.4); look.y += 0.3; }
     this.camera.position.copy(look).add(off);
     this.camera.lookAt(look);
 

@@ -1,5 +1,5 @@
 // ゲームの状態とルール。画面描画からは切り離す（6章）。
-import { PEN, STARTER_DISHES, GUESTS, HOUSES, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, WALKS, WALK_TIERS, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
+import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, WALKS, WALK_TIERS, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
 
 const KEY = 'oekaki-kurashi-v2';
 export const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
@@ -430,6 +430,9 @@ export const placedItem = (s, slot) => s.decor[slot.size].find(x => x.id === s.p
 export const isPlaced = (s, id) => Object.values(s.placed).includes(id);
 // おうちの置き場所と、そこに置いている絵（scene.js に渡す形）
 export const roomDecor = (s, house) => houseSlots(s, house).map(slot => ({ slot, image: placedItem(s, slot)?.image ?? null }));
+// カフェの置き場所（設計書 3.12）：いまの店の大きさで使えるものだけ。ためておく飾りは、おへやと同じ一覧から選ぶ
+export const cafeSlots = s => CAFE.slots.filter(x => (x.level || 0) <= s.cafe.level);
+export const cafeDecor = s => cafeSlots(s).map(slot => ({ slot, image: placedItem(s, slot)?.image ?? null }));
 // 置き場所に置く。null ならはずす。同じ物を別の置き場所に置いていたら、そちらからはずす（1つの物は1か所だけ）
 export function place(s, slot, id) {
   if (id != null && !s.decor[slot.size].some(x => x.id === id)) throw Error('飾りが見つかりません');
