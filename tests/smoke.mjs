@@ -85,6 +85,10 @@ try {
   check(r, 'おでかけ先（カフェ）では、おでかけの BGM（日向ぼっこ）を読み込む', true);
   check(r, 'おでかけ中は、おやすみのボタンが出ない', !(await page.locator('#sleep-btn:not([hidden])').count()));
   check(r, 'カフェの奥の席に、待っているお客さまと頼みたい種類の吹き出し（小さな店は1人）', (await page.getAttribute('#world', 'data-waiting')) === '1');
+  await page.click('[data-a="store"]'); await waitForModalSelector('[data-act="expand"]'); // 待つ：お店の模様替えのポップアップが開く
+  await page.click('[data-act="expand"]'); await page.locator('.sheet h2', { hasText: 'お店を広げる' }).waitFor(); // 待つ：お店を広げるポップアップに切り替わる
+  check(r, '「お店」は、お店の模様替えから広げる画面へ進める', true);
+  await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる
   await page.click('[data-a="menu"]'); await waitForModalSelector('[data-act="new"]'); // 待つ：メニューのポップアップが開く
   await page.click('[data-act="new"]'); await waitForModalSelector('[data-act="pen"]'); // 待つ：描き方を選ぶポップアップが開く
   await page.click('[data-act="pen"]'); await waitForModalSelector('[data-act="pick"]'); // 待つ：魔法のペンの絵の一覧が開く
