@@ -10,14 +10,14 @@
   - 7章が「いまの状況とマイルストーン」。次に何をやるかはここで決まる
   - 5章「開発時の注意事項」（複雑さの上限・避けるべき表現）を守る
   - Claude Docs にある「設計指示書」（v0.1〜v0.5）は移す前の古い版。**参照しない・更新しない**
-- プレビュー（artifacts）：https://claude.ai/artifact/FgZ6WiqbZtyTt4Km9BwuHk
+- 手元で触って確かめる：`npm run serve` → http://localhost:8765/ （`?debug` で開発用ボタン）。下の「手元で確かめる」
 - 公開：GitHub Pages。`main` に入ると、GitHub Actions（`.github/workflows/pages.yml`）が `public/` だけを公開する
 
 ## 作業の流れ
 
 1. 依頼ごとに、最新の `main` からブランチを切る（`git fetch --depth=50 origin main:refs/remotes/origin/main` → `git checkout -b <名前> origin/main`）
 2. 変更 → `npm test` → 見た目に関わる変更はスクリーンショットで自分の目でも確かめる
-3. artifacts のプレビューに反映して、制作者に触ってもらう（下の「プレビュー」）。プレビューに載せられない環境（手元の Claude Code など）では、`npm run serve` で確かめ、プレビューの更新は claude.ai のチャットに頼むと制作者に伝える
+3. 手元のサーバーを立ち上げて、制作者に触ってもらう（下の「手元で確かめる」）。どの画面をどう触れば変わったところが見られるかも伝える
 4. プルリクエストを出す。`main` へのマージは制作者がする
 
 ### プルリクエストは目的ごとに1つ
@@ -62,15 +62,15 @@
 - 同じフォルダで2つの作業を同時に走らせない（ブランチがぶつかる）。並べるときは、作業ごとに `git worktree add` で別のフォルダを切る
 - 呼び出し元（Hermes など）が許可の問い合わせに自動で答える設定でも、`.claude/settings.json` の禁止は効く
 
-## プレビュー（artifacts）
+## 手元で確かめる
 
-artifacts は外部スクリプトを CDN からしか読めない・ダウンロードできない・IndexedDB が使えないことがある。
-そのため公開版と2ファイルだけ違う。差し替えは `preview/` に置いてある（詳しくは `preview/README.md`）。
+作業中のブランチは、手元のサーバーで触って確かめる。公開版（GitHub Pages）と同じく `public/` だけを配信する。
 
-- 載せるのは `public/` の中の `index.html`・`style.css`・`js/`・`assets/pen/`・`assets/audio/`・`assets/favicon.svg`（artifacts 上のパスは `public/` を外したもの）。`vendor/` は載せない（プレビューは CDN から読む）
-  - `assets/audio/` の BGM（甘茶の音楽工房）は、制作者が規約の原文を確かめ、ゲームの BGM としてゲームと一緒に置くならプレビューに載せてよいと判断した（2026-11-27）
-- `js/three.js` と `js/config.js` は、`preview/js/` の同名ファイルを載せる
-- 変えたファイルだけを載せ直せばよい（publish_files は載せなかったファイルを残す）
+- `npm run serve`（中身は `node tests/server.mjs`）→ http://localhost:8765/ を開く。開発用ボタンは `?debug` を付ける
+- Windows では `node tests/server.mjs` を直接動かす（`npm run serve` を止めても、中の node がポートを使ったまま残ることがある）
+- 終わったらサーバーを止める
+
+artifacts でのプレビューは、ふだんの作業では使わない（2026-12-21 に Hermes での作業へ移ったため）。必要になったときの載せ方は `preview/README.md` に残してある。
 
 ## 素材の権利
 
@@ -91,7 +91,7 @@ artifacts は外部スクリプトを CDN からしか読めない・ダウン�
 - **状態とルール**は `js/store.js`、画面は `js/main.js`。ルールを画面側に書かない
 - **要素の探し方**（`js/ui.js`）：画面全体から1つは `$('#id')`、画面全体からまとめては `$$('.cls')`（配列）、決まった要素の中からは `el.querySelector` / `el.querySelectorAll`。`document.querySelector` などを直接書かない（テストのページの中は別。`$` が使えないので素の DOM で書く）
 - **文言**：短い話し言葉。英語のキャッチコピー、大げさな形容、絵文字は使わない（設計書 5.2）
-- **開発用ボタン**：URL に `?debug` を付けたときだけ設定に出る（`js/config.js`）。プレビューでは常に出る
+- **開発用ボタン**：URL に `?debug` を付けたときだけ設定に出る（`js/config.js`）。artifacts のプレビューでは常に出る
 
 ## ファイル
 
@@ -109,10 +109,10 @@ artifacts は外部スクリプトを CDN からしか読めない・ダウン�
 | `js/minigames.js` + `js/mg-*.js` | ミニゲームの枠と、各ミニゲーム |
 | `js/splash.js` | 起動画面の後半（タップしてはじめる。最初のタップで音を使えるようにする） |
 | `js/input.js` / `js/audio.js` / `js/ui.js` | 入力の共通処理 / BGM と効果音（`assets/audio/`。読めなければ合成音）/ アイコン・ポップアップ・吹き出し |
-| `js/config.js` / `js/three.js` | 動作の切り替え / three.js の読み込み口（プレビューでは差し替え） |
+| `js/config.js` / `js/three.js` | 動作の切り替え / three.js の読み込み口（artifacts のプレビューでは差し替え） |
 | `public/vendor/` | three.js（同梱版） |
 | `tests/` | 自動の確認（下）。`public/` の外 |
-| `preview/` | artifacts プレビュー用の差し替え。`public/` の外 |
+| `preview/` | artifacts でプレビューするときの差し替えと載せ方（ふだんは使わない）。`public/` の外 |
 | `art/` | 公開しない元の素材（コラボの相棒の大きい絵・差分など）。`public/` の外。詳しくは `art/collab/README.md` |
 | `.github/workflows/pages.yml` | `public/` を GitHub Pages に公開する |
 
