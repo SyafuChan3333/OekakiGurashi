@@ -249,7 +249,7 @@ function petTouched(kind) {
 
 async function act(a) {
   play('tap');
-  if (a === 'store') return expandMenu();
+  if (a === 'store') return cafeRemodelMenu();
   if (a === 'bag') return bagMenu();
   if (a === 'remodel') return remodelMenu();
   if (a === 'buy') return shopMenu();
@@ -658,6 +658,18 @@ async function newDish() {
       closeModal();
       if (r.self) toast('自分で描いた料理は、はじめて出すとボーナスがつきます');
       await persist(); renderHUD();
+    },
+  });
+}
+// ---- お店の模様替え（設計書 3.12。カフェの置き場所はここに並べる。いまは広げるだけ） ----
+function cafeRemodelMenu() {
+  modal(`<h2>お店の模様替え</h2><div class="list">
+    <button class="btn wide" data-act="expand">${icon('shop', 20)} お店を広げる</button>
+  </div>`, {
+    onAct: a => {
+      if (a === 'close') return;
+      closeModal();
+      if (a === 'expand') expandMenu();
     },
   });
 }
