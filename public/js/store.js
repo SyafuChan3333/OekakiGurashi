@@ -1,5 +1,5 @@
 // ゲームの状態とルール。画面描画からは切り離す（6章）。
-import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, WALKS, WALK_TIERS, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
+import { PEN, STARTER_DISHES, GUESTS, ORDER_WEIGHTS, HOUSES, CAFE, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, WALKS, WALK_TIERS, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
 
 // IndexedDB のデータベースの名前と、localStorage のキー（設計書 3.18「IndexedDB の名前とバージョン」）
 // 名前を変えると、空の別のデータベースになり、前のセーブが読めなくなる。だから正式リリースまでは変えない
@@ -32,7 +32,8 @@ export function newState() {
     cafe: {
       level: 0,
       menu: STARTER_DISHES.map(id => penDish(id)),
-      guestNo: 0,
+      guestNo: 0,         // いま対応しているお客さまの通し番号（来た順に 0, 1, 2…）
+      queue: [],          // 並んでいるお客さま [{ no, guest: GUESTS の id, wants: 料理の種類 }]。先頭がいまの人（設計書 3.19）
       picked: null,
       step: 'order',      // order | made | served
       waited: 0,          // いまのお客さまを待たせている秒数（カフェにいる間だけ数える）
@@ -318,6 +319,13 @@ export function upgrade(s) {
     if (s.poster) s.placed.wall1 = s.poster;
   }
   delete s.posters; delete s.poster;
+  // 以前のセーブは、お客さまと頼む種類を通し番号から決めていた（5人が決まった順で、頼む種類も人ごとに決まっていた）
+  // → いま並んでいる分を、その決め方で cafe.queue に写す。選んでいた料理と注文が合ったままになる（設計書 3.19）
+  if (s.cafe && !Array.isArray(s.cafe.queue)) {
+    const order = ['hana', 'sora', 'kohaku', 'tora', 'mugi'], wants = { hana: 'sweet', sora: 'drink', kohaku: 'meal', tora: 'salty', mugi: 'sweet' };
+    const no = s.cafe.guestNo ?? 0;
+    s.cafe.queue = Array.from({ length: CAFE_LEVELS[s.cafe.level ?? 0].seats + 1 }, (_, i) => { const id = order[(no + i) % order.length]; return { no: no + i, guest: id, wants: wants[id] }; });
+  }
   s.bag ??= {};
   s.stored ??= [];
   s.bgmVolume ??= 0.5; s.seVolume ??= s.volume ?? 0.7; // 以前は音量が1つだった
@@ -568,10 +576,33 @@ export function touchUpPet(s, image, self = true, layers = null) {
 export const canTouchUp = s => !!s.pet?.self;
 
 // ---- カフェ ----
-export const guest = s => GUESTS[s.cafe.guestNo % GUESTS.length];
+// ---- お客さまの並び（設計書 3.19） ----
+// 来る人と頼む料理の種類は、別々に引いて組み合わせる。並んでいる分（いまの人 ＋ 奥の席の人）は cafe.queue に持ち、開き直しても変わらない
+// 来る人：並んでいる人を除いた中から、同じ確率で引く（次のお客さまに進むときは、いま帰る人も候補に入る）
+// 料理の種類：ORDER_WEIGHTS の重みで引く
+const pickWeighted = weights => {
+  let r = Math.random() * Object.values(weights).reduce((a, b) => a + b, 0);
+  for (const [k, w] of Object.entries(weights)) if ((r -= w) < 0) return k;
+  return Object.keys(weights)[0];
+};
+function fillQueue(s) {
+  const q = (s.cafe.queue ??= []), need = CAFE_LEVELS[s.cafe.level].seats + 1;
+  while (q.length < need) {
+    const taken = new Set(q.map(x => x.guest)), pool = GUESTS.filter(g => !taken.has(g.id));
+    const g = pool[Math.floor(Math.random() * pool.length)];
+    q.push({ no: s.cafe.guestNo + q.length, guest: g.id, wants: pickWeighted(ORDER_WEIGHTS) });
+  }
+}
+// 並びの1人を、画面で使う形にする（そのお客さまの、頼む種類に合わせたセリフ）
+function visitor({ guest: id, wants }) {
+  const g = GUESTS.find(x => x.id === id) || GUESTS[0], by = g.by[wants] || {};
+  const line = k => by[k] ?? g[k] ?? '';
+  return { id: g.id, name: g.name, pen: g.pen, wants, ask: line('ask'), wait: line('wait'), poor: line('poor'), thanks: line('thanks'), special: line('special') };
+}
 // お店にいるお客さまの並び：先頭がいま対応している人、そのあとが奥の席で待っている人（このあと順に来る）。待つ人数は店の大きさで決まる
 // no はお客さまの通し番号（同じ人が2回目に来たときと見分ける。3D でひとりずつ動かすのに使う）
-export const cafeQueue = s => Array.from({ length: CAFE_LEVELS[s.cafe.level].seats + 1 }, (_, i) => ({ no: s.cafe.guestNo + i, guest: GUESTS[(s.cafe.guestNo + i) % GUESTS.length] }));
+export const cafeQueue = s => { fillQueue(s); return s.cafe.queue.slice(0, CAFE_LEVELS[s.cafe.level].seats + 1).map(x => ({ no: x.no, guest: visitor(x) })); };
+export const guest = s => cafeQueue(s)[0].guest;
 export const waitingGuests = s => cafeQueue(s).slice(1).map(x => x.guest);
 export const matches = s => s.cafe.menu.filter(m => m.cat === guest(s).wants);
 export function pickDish(s, id) {
@@ -601,7 +632,10 @@ export function serveDish(s) {
   return { total, tip, first, self: m.self, dish: m, quality: s.cafe.quality || 'normal' };
 }
 export function nextGuest(s) {
+  fillQueue(s);
+  s.cafe.queue.shift(); // いまの人が帰る。帰った人も、次に並ぶ人の候補に入る（fillQueue）
   s.cafe.guestNo++;
+  fillQueue(s);
   s.cafe.step = 'order';
   s.cafe.waited = 0;
   s.cafe.picked = null;
@@ -652,6 +686,7 @@ export function expandCafe(s) {
   if (s.coins < next.price) throw Error(`コインが足りません（${next.price}コイン）`);
   s.coins -= next.price;
   s.cafe.level++;
+  fillQueue(s); // 席が増えた分、並ぶ人を足す
 }
 // 開発用：お店を小さな店に戻し、広げるのに使ったコインを返す。返したコインの数を返す
 export function resetCafe(s) {
