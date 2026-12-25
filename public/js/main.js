@@ -1,6 +1,6 @@
 import * as S from './store.js';
 import { SKETCH_KINDS } from './store.js';
-import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, SLOT_SIZES, CAFE_LEVELS, PHASES, WALKS, WALK_TIME, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING, CAFE_WAIT } from './data.js';
+import { PERSONALITIES, PEN, penSrc, SHOP_CLERK, TOY_TYPES, NEW_ITEM_PRICE, SELF_DISCOUNT, CATEGORIES, HOUSES, SLOT_SIZES, CAFE_LEVELS, PHASES, WALKS, WALK_TIME, HARAHARA, LEGAL, legalSections, FEELINGS, NEEDS, FEELING, CAFE_WAIT, FAME } from './data.js';
 import { World, CAFE_SPOTS } from './scene.js';
 import { $, $$, esc, icon, markImage, modal, closeModal, modalOpen, toast, say, onSay, placeBubbles } from './ui.js';
 import { drawFlow, openEditor } from './draw.js';
@@ -254,6 +254,16 @@ function renderActions() {
   $('#actions').innerHTML = shown.map(a => `<button class="act ${primary(a) ? 'primary' : ''}" data-a="${a}" ${off(a) ? 'disabled' : ''}><span class="ic" style="--c:${A[a][2] || '#e6dfd2'}">${icon(A[a][0], 24)}</span><span>${A[a][1]}</span></button>`).join('');
 }
 
+// 評判が上がった印（設計書 3.19）：お客さまの吹き出しのそばに、小さな星がふわっと上がって消える。数字は出さない
+function fameStar() {
+  const b = $('#bubble-guest'), f = document.createElement('div');
+  f.className = 'fame-star';
+  f.innerHTML = icon('star', 26);
+  const r = !b.hidden && b.getBoundingClientRect();
+  if (r && r.width) { f.style.left = `${Math.min(innerWidth - 24, r.right - 6)}px`; f.style.top = `${r.top - 6}px`; }
+  $('#hud').appendChild(f);
+  setTimeout(() => f.remove(), 1600);
+}
 function floatCoins(n) {
   const f = document.createElement('div');
   f.className = 'float';
@@ -306,7 +316,8 @@ async function act(a) {
       floatCoins(r.total);
       play('done');
       if (r.first) toast('自分で描いた新作！ ボーナス +80');
-      else if (r.tip) toast(`じょうずにできたので、チップ +${r.tip}`);
+      if (r.fame) setTimeout(fameStar, 300); // 吹き出しが出てから
+      if (r.fameUp) setTimeout(() => toast(FAME.news[r.fameUp - 1]), r.first ? 2400 : 900); // 段階が上がった知らせは1回だけ、短く（新作ボーナスの知らせのあと）
       world.walkPetTo(...CAFE_SPOTS.pet);
     }, 900);
   }
