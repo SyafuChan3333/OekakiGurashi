@@ -31,7 +31,8 @@ const editImages = ({ put = {}, remove = [] }) => page.evaluate(async ({ DB, put
   db.close();
 }, { DB, put, remove });
 const petSrc = () => page.getAttribute('#pet-card img', 'src');
-const portableText = () => page.evaluate(async () => { const S = await import('/js/store.js'); return JSON.stringify(await S.portable(await S.load())); });
+// zip に入れるもの（save.json の文字と、絵のファイルの名前）
+const zipFiles = () => page.evaluate(async () => { const S = await import('/js/store.js'); const { json, images } = await S.saveFiles(await S.load()); return { json, names: images.map(x => x.name) }; });
 async function reopen() {
   await page.reload();
   await passSplash(page); // 待つ：起動の完了（起動時のセーブと、読めない絵の知らせまで済んでいる）
@@ -96,11 +97,60 @@ await page.evaluate(async () => {
 db = await readDb();
 check(r, '新しく描いた絵も、セーブすると images に入る', db.keys.length === before + 1 && !db.text.includes('data:image'), `${before} → ${db.keys.length}`);
 
-// 5. 文字のセーブの書き出しには、絵を data: の文字に戻して入れる（zip にするまでのつなぎ。3.18）
-const text = await portableText();
-check(r, '書き出す文字のセーブには、絵が data: の文字で入る', text.includes('data:image') && !text.includes('blob:') && !text.includes('"img:'));
+// 5. zip で書き出す（設計書 3.18）：README.txt・save.json・絵が入る
+const fs = await import('node:fs'), zlib = await import('node:zlib');
+await page.click('#settings'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="export"]'); // 待つ：設定のポップアップが開く
+const [download] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('[data-act="export"]')]); // 待つ：zip のダウンロードが始まる
+const zipPath = await download.path(), zipBytes = fs.readFileSync(zipPath);
+await page.locator('#modal-root:not([hidden]) [data-act="ok"]').click(); await page.waitForSelector('#modal-root', { state: 'hidden' }); // 待つ：書き出した知らせを閉じる
+// ページの zip.js で中を読む（ゲームと同じ読み方）
+const unzip = b64 => page.evaluate(async b64 => {
+  const { readZip } = await import('/js/zip.js');
+  const files = await readZip(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]));
+  const dec = new TextDecoder();
+  return Object.fromEntries([...files].map(([n, d]) => [n, n.endsWith('.txt') || n.endsWith('.json') ? dec.decode(d) : d.length]));
+}, b64);
+const inZip = await unzip(zipBytes.toString('base64'));
+const names = Object.keys(inZip), imgs = names.filter(n => /^images\/.+\.(webp|png)$/.test(n));
+check(r, 'zip に README.txt・save.json・絵が入る', inZip['README.txt'] && inZip['save.json'] && imgs.length >= 1, names.join());
+const readme = inZip['README.txt'] || '';
+check(r, 'README.txt に、このゲームのセーブであることと、遊んでいた場所のアドレスがそのまま入る', readme.includes('「おえかき暮らし」のセーブデータ') && readme.includes(url + 'index.html'), readme.split('\r\n').find(l => l.startsWith('遊んでいた場所')));
+check(r, 'zip の save.json は、絵を名前で指す（絵そのものは images/ に）', !inZip['save.json'].includes('data:image') && inZip['save.json'].includes('"img:'));
 
-// 6. images から読めない絵：名前を消さずに代わりの絵を出す。指されていない絵も消さない
+// 6. 書き出した zip を読み込む（設定 → セーブを読み込む → ファイルを選ぶ）
+const pickZip = async (path, label) => {
+  await page.click('#settings'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="import"]'); // 待つ：設定のポップアップが開く
+  await page.click('[data-act="import"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="file"]'); // 待つ：読み込みのポップアップが開く
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act="file"]')]); // 待つ：ファイルを選ぶ画面が開く
+  await chooser.setFiles(path);
+  await page.waitForSelector('#modal-root', { state: 'hidden' }); // 待つ：読み込んで、ポップアップが閉じる
+  await page.waitForSelector('#pet-card img'); // 待つ：おへやが開き直す
+  check(r, label, (await page.textContent('#pet-card')).includes('むかし') && (await page.getAttribute('#pet-card img', 'src'))?.startsWith('blob:'));
+};
+await pickZip(zipPath, '書き出した zip を読み込むと、相棒と絵が戻る');
+
+// 7. PC で解凍して、フォルダごと圧縮し直した zip（deflate・フォルダの中）も読める
+{
+  const files = Object.entries(await page.evaluate(async b64 => {
+    const { readZip } = await import('/js/zip.js');
+    const files = await readZip(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]));
+    const out = {}; for (const [n, d] of files) { let s = ''; for (const x of d) s += String.fromCharCode(x); out[n] = btoa(s); } return out;
+  }, zipBytes.toString('base64'))).map(([n, b64]) => [`セーブ/${n}`, Buffer.from(b64, 'base64')]);
+  const parts = [], dir = []; let off = 0;
+  for (const [n, data] of files) {
+    const name = Buffer.from(n), comp = zlib.deflateRawSync(data), crc = zlib.crc32(data);
+    const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(0x0800, 6); l.writeUInt16LE(8, 8); l.writeUInt32LE(crc, 14); l.writeUInt32LE(comp.length, 18); l.writeUInt32LE(data.length, 22); l.writeUInt16LE(name.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10); c.writeUInt32LE(crc, 16); c.writeUInt32LE(comp.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
+    parts.push(l, name, comp); dir.push(c, name); off += 30 + name.length + comp.length;
+  }
+  const d = Buffer.concat(dir), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(d.length, 12); end.writeUInt32LE(off, 16);
+  const { OUT } = await import('./helpers.mjs'), p = OUT + 'save-rezipped.zip';
+  fs.writeFileSync(p, Buffer.concat([...parts, d, end]));
+  await pickZip(p, '圧縮し直した zip（フォルダの中）も読み込める');
+}
+
+// 8. images から読めない絵：名前を消さずに代わりの絵を出す。指されていない絵も消さない
+db = await readDb();
 const petId = db.state.pet.image.slice('img:'.length);
 await editImages({ remove: [petId], put: { orphan2: 'x' } });
 await reopen();
@@ -109,8 +159,8 @@ check(r, '読めない絵は、代わりの絵を出す', (await petSrc())?.star
 check(r, '読めない絵があると、起動時に知らせる', (await page.textContent('#toast')).includes('読み込めませんでした'));
 check(r, '読めない絵も、セーブには名前（img:<id>）が残る', db.state.pet.image === 'img:' + petId);
 check(r, '読めない絵があるときは、指されていない絵を消さない', db.keys.includes('orphan2'));
-const text2 = await portableText();
-check(r, '書き出す文字のセーブにも、読めない絵は名前で残る（代わりの絵は入れない）', text2.includes(`"img:${petId}"`) && !text2.includes('missing.svg'));
+const out = await zipFiles();
+check(r, '書き出す zip にも、読めない絵は名前で残る（代わりの絵のファイルは入れない）', out.json.includes(`"img:${petId}"`) && !out.json.includes('missing.svg') && !out.names.some(n => n.includes(petId)), out.names.join());
 // 絵が読めるようになる（ここでは、同じ名前で入れ直す）→ 開き直すと絵が戻り、指されていない絵も消える
 await editImages({ put: { [petId]: 'png' } });
 await reopen();
@@ -118,7 +168,7 @@ db = await readDb();
 check(r, '絵が読めるようになると、名前から絵が戻る', (await petSrc())?.startsWith('blob:'));
 check(r, 'すべて読めると、指されていない絵を消す', !db.keys.includes('orphan2'));
 
-// 7. IndexedDB が使えない（localStorage だけ）：絵は data: の文字のままセーブ本体に入れて、容量が許すかぎり遊べる
+// 9. IndexedDB が使えない（localStorage だけ）：絵は data: の文字のままセーブ本体に入れて、容量が許すかぎり遊べる
 // いまのセーブ（絵は img:<id>）に、新しく描いた絵を1枚足したものを localStorage に置いてから、IndexedDB を使えなくする
 await page.evaluate(({ KEY, body }) => {
   const cv = document.createElement('canvas'); cv.width = cv.height = 16; cv.getContext('2d').fillRect(0, 0, 8, 8);
@@ -131,6 +181,12 @@ const ls = await page.evaluate(KEY => JSON.parse(localStorage.getItem(KEY)), DB)
 check(r, 'IndexedDB が使えなくても、localStorage のセーブで続きから遊べる', ls?.pet?.name === 'むかし');
 check(r, 'IndexedDB が使えないとき、新しい絵は data: の文字のまま localStorage に入る', ls.decor.medium.some(x => x.id === 'd-ls' && x.image.startsWith('data:image/')));
 check(r, 'IndexedDB が使えないとき、images の絵は代わりの絵になり、セーブには名前が残る', (await petSrc())?.startsWith('assets/missing.svg#') && ls.pet.image === 'img:' + petId && !JSON.stringify(ls).includes('missing.svg'));
+// IndexedDB が使えないときに zip を読み込むと、zip の絵は data: の文字で localStorage に入る（名前だけにならない）
+const keep = ls; // 下で、IndexedDB が戻ったときに読むセーブ
+await pickZip(zipPath, 'IndexedDB が使えなくても、zip を読み込める');
+const ls2 = await page.evaluate(KEY => JSON.parse(localStorage.getItem(KEY)), DB);
+check(r, 'IndexedDB が使えないときに読み込んだ zip の絵は、data: の文字で localStorage に入る', ls2.pet.image.startsWith('data:image/'), ls2.pet.image.slice(0, 20));
+await page.evaluate(({ KEY, body }) => localStorage.setItem(KEY, JSON.stringify(body)), { KEY: DB, body: keep });
 // IndexedDB が使えるようになる → localStorage のセーブの名前から、images の絵が読める
 await page.evaluate(() => sessionStorage.removeItem('test-no-idb'));
 await reopen();

@@ -113,7 +113,7 @@ function bodyOf(s, dataFor = false) {
   eachString(c, v => {
     const id = pics.id.get(v);
     if (id == null) return;
-    return dataFor && pics.waiting.has(id) ? pics.waiting.get(id).data : IMG + id;
+    return (dataFor && pics.waiting.get(id)?.data) || IMG + id;
   });
   return c;
 }
@@ -142,17 +142,44 @@ export async function attachPictures(s, prune = false) {
     return url && !isMissing(url) ? url : hold(id);
   });
 }
-// 書き出し用（文字のセーブ）：blob: の URL を data: の文字に戻した写し。読めない絵は img:<id> のまま（名前を消さない）
-export async function portable(s) {
-  const c = structuredClone(s), urls = new Set();
-  eachString(c, v => { if (isMissing(v)) return IMG + pics.id.get(v); if (pics.id.has(v)) urls.add(v); });
-  const data = new Map();
-  for (const url of urls) {
-    const blob = await (await fetch(url)).blob();
-    data.set(url, await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); }));
+// ---- zip での書き出し・読み込み（設計書 3.18） ----
+// zip の中：save.json（{ format, state }。絵は img:<id>）と images/<id>.<webp|png>、人が読む README.txt（読み込みでは使わない）
+const EXT = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }, TYPE = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg' };
+export async function saveFiles(s) {
+  takeNewPictures(s);
+  const body = bodyOf(s), ids = new Set();
+  eachString(body, v => { if (v.startsWith(IMG)) ids.add(v.slice(IMG.length)); });
+  const images = [];
+  for (const id of ids) {
+    if (isMissing(pics.url.get(id))) continue; // 読めない絵は、ファイルを入れず名前だけ残す（読み込んだ先で読めれば戻る）
+    const blob = await (await fetch(pics.url.get(id))).blob();
+    images.push({ name: `images/${id}.${EXT[blob.type] || 'png'}`, data: new Uint8Array(await blob.arrayBuffer()) });
   }
-  eachString(c, v => data.get(v));
-  return c;
+  return { json: JSON.stringify({ format: 'oekaki-kurashi', state: body }), images };
+}
+// zip の中身（名前 → Uint8Array）からセーブを作る。フォルダに入れ直した zip でも読めるよう、名前の終わりで探す
+// zip に入っていない絵は img:<id> の名前のまま返す（読めなかった絵を書き出したとき）。読み込む側で attachPictures を通す
+export function stateFromFiles(files) {
+  const dec = new TextDecoder(), names = [...files.keys()];
+  const jsonName = names.find(n => n === 'save.json' || n.endsWith('/save.json'));
+  if (!jsonName) throw Error('このゲームのセーブではありません');
+  let x;
+  try { x = JSON.parse(dec.decode(files.get(jsonName))); } catch { throw Error('セーブのファイルが壊れています'); }
+  if (x.format !== 'oekaki-kurashi' || !valid(x.state)) throw Error('このゲームのセーブではありません');
+  const byId = new Map(names.map(n => { const m = n.match(/(?:^|\/)images\/([^/]+)\.(\w+)$/); return m && [m[1], { name: n, type: TYPE[m[2].toLowerCase()] || 'image/png' }]; }).filter(Boolean));
+  eachString(x.state, v => {
+    if (!v.startsWith(IMG)) return;
+    const id = v.slice(IMG.length), f = byId.get(id);
+    if (!f) return;
+    if (!pics.url.has(id) || isMissing(pics.url.get(id))) {
+      // data: の文字も作っておく（IndexedDB が使えないときは、これを localStorage に入れる）
+      const bytes = files.get(f.name), blob = new Blob([bytes], { type: f.type });
+      let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      pics.waiting.set(id, { blob, data: `data:${f.type};base64,${btoa(bin)}` }); adopt(id, blob);
+    }
+    return pics.url.get(id);
+  });
+  return x.state;
 }
 
 export async function load() {
