@@ -1,6 +1,6 @@
 // 描いた絵の保存（設計書 3.18）：絵はセーブ本体と分けて IndexedDB の images に1枚ずつ
 // セーブ本体の絵は img:<id>（images を指す）か data: の文字（じかに入っている）のどちらか。どちらも正式な形なので、ここで確かめることは
-// 正式リリースのあとも残す。正式リリースまでの補正（消してよいもの）は、そう書いたところだけ
+// 正式リリースのあとも残す。仮のマイグレーション（正式リリースで消してよいもの。設計書 6章）は、そう書いたところだけ
 import { open, passSplash, check, finish } from './helpers.mjs';
 
 const { page, errors, close, url } = await open();
@@ -57,7 +57,7 @@ await page.evaluate(async DB => {
   s.started = true;
   s.pet = { name: 'むかし', personality: 'curious', image: pic, self: true, createdDay: 1, drawnDay: 1, layers: { line: pic, color: pic } };
   s.decor.wall.push({ id: 'd-old', image: pic, self: true, drawnDay: 1 }); s.placed.wall1 = 'd-old';
-  // 最初に開いたゲームのページが、版2のデータベースを作っていることがあるので、消してから作る
+  // 最初に開いたゲームのページが、バージョン2のデータベースを作っていることがあるので、消してから作る
   await new Promise((res, rej) => { const q = indexedDB.deleteDatabase(DB); q.onsuccess = res; q.onerror = () => rej(q.error); });
   const db = await new Promise((res, rej) => { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
   await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(s, 'state'); t.oncomplete = res; t.onerror = () => rej(t.error); });
