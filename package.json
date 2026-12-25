@@ -7,7 +7,7 @@
     "serve": "node tests/server.mjs",
     "share": "node tests/share.mjs",
     "pen-history": "node tests/pen-history.mjs",
-    "test": "node tests/pen-history.mjs && node tests/logic.mjs && node tests/smoke.mjs && node tests/minigames.mjs"
+    "test": "node tests/pen-history.mjs && node tests/logic.mjs && node tests/save.mjs && node tests/smoke.mjs && node tests/minigames.mjs"
   },
   "devDependencies": {
     "playwright": "^1.48.0"

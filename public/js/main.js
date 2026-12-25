@@ -79,6 +79,7 @@ async function init() {
   go('room');
   await splashReady(state.started ? state.pet?.image : null);
   await checkSave();
+  if (S.missingPictures(state)) toast('描いた絵の一部を読み込めませんでした'); // 名前は残っているので、読めるようになれば戻る（設計書 3.18）
   setInterval(loop, 1000); // 時間が進むのは、タップしてはじめてから
   if (!state.started) startFlow();
   document.body.dataset.ready = '1'; // 起動が終わった印（テストはこれを待ってから確かめる）
@@ -323,6 +324,8 @@ function petMenu() {
 // はじめの3日間：自分で描く／魔法のペンで描き直せる。自分で描いた子なら、いまの絵に描き足すところから始める
 // それ以降：自分で描いた子だけ、いまの絵に描き足す手直し。魔法のペンの絵には手を入れない（設計書 2.7）
 async function touchUp() {
+  // 読めなかった絵には描き足せない（代わりの絵の上に描くと、もとの絵が戻らなくなる。設計書 3.18）
+  if ([state.pet.image, state.pet.layers?.line, state.pet.layers?.color].some(S.isMissing)) return toast('いま読み込めないので、手直しできません');
   let r;
   if (S.canRedrawFresh(state)) {
     r = await drawFlow({ title: `${state.pet.name}を描き直す`, gallery: PEN.companion, base: S.canTouchUp(state) ? state.pet.image : null, layers: S.canTouchUp(state) ? state.pet.layers : null, note: 'はじめの3日間は、別の絵に描き直せます。' });
@@ -606,6 +609,7 @@ function sketch(x) {
     onAct: async a => {
       if (a === 'back') return sketchbook();
       if (!x.self) return; // 魔法のペンの絵は外に出さない（設計書 2.7）
+      if (S.isMissing(x.image)) return toast('この絵はいま読み込めません'); // 代わりの絵を外に出さない（設計書 3.18）
       const file = await sketchFile(x);
       if (a === 'save') {
         const url = URL.createObjectURL(file), link = document.createElement('a');
@@ -621,13 +625,18 @@ function sketch(x) {
   });
 }
 // 保存・共有用の画像ファイル（背景は透明のまま。受け取った人は「見本を見せる」で持ち込める）
+// 絵は WebP で持っていることがあるので、受け取る側で開けるよう PNG にして出す（設計書 3.18）
 async function sketchFile(x) {
-  const blob = await (await fetch(x.image)).blob();
-  const ext = blob.type === 'image/webp' ? 'webp' : 'png';
+  let blob = await (await fetch(x.image)).blob();
+  if (blob.type !== 'image/png') {
+    const bmp = await createImageBitmap(blob), cv = document.createElement('canvas');
+    cv.width = bmp.width; cv.height = bmp.height; cv.getContext('2d').drawImage(bmp, 0, 0);
+    blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+  }
   // ファイル名は英数字だけにする（日本語だと名前が付かない端末がある）。例：oekaki-poster-20261116-1042.png
   const t = new Date(), p2 = n => String(n).padStart(2, '0');
   const stamp = `${t.getFullYear()}${p2(t.getMonth() + 1)}${p2(t.getDate())}-${p2(t.getHours())}${p2(t.getMinutes())}`;
-  return new File([blob], `oekaki-${x.kind}-${stamp}.${ext}`, { type: blob.type || 'image/png' });
+  return new File([blob], `oekaki-${x.kind}-${stamp}.png`, { type: 'image/png' });
 }
 
 // ---- カフェ ----
@@ -770,6 +779,7 @@ function importSave(onCancel) {
         let x;
         try { x = JSON.parse(raw); } catch { throw Error('セーブの文字が途中で切れているか、形がちがいます'); }
         if (x.format !== 'oekaki-kurashi' || !S.valid(x.state)) throw Error('このゲームのセーブではありません');
+        await S.attachPictures(x.state); // 読めなかった絵は img:<id> の名前で入っている（設計書 3.18）
         state = S.upgrade(x.state);
         await persist(); closeModal(); go('room'); toast('読み込みました');
         if (!state.started) startFlow();
@@ -865,8 +875,8 @@ function legal(back) {
 }
 
 // セーブを文字で書き出す（artifacts ではダウンロードができないので、テキストをコピーして保存してもらう）
-function exportSave() {
-  const text = JSON.stringify({ format: 'oekaki-kurashi', state });
+async function exportSave() {
+  const text = JSON.stringify({ format: 'oekaki-kurashi', state: await S.portable(state) }); // 絵は data: の文字に戻して入れる
   modal(`<h2>セーブを書き出す</h2><p class="note">下の文字をすべてコピーして、メモなどに保存してください。読み込むときは「セーブを読み込む」に貼りつけます。</p><textarea id="save-text" class="save-text" readonly>${esc(text)}</textarea><button class="btn primary wide" data-act="copy">コピーする</button>`, {
     onAct: async b => {
       if (b !== 'copy') return;

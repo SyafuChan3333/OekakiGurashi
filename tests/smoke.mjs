@@ -247,6 +247,12 @@ try {
   await page.locator('.sketch-grid .pen-item', { hasText: 'ポスター' }).filter({ has: page.locator('.self-mark') }).first().click(); await waitForModalSelector('[data-act="save"]'); // 待つ：絵の詳しい画面が開く
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('[data-act="save"]')]);
   check(r, '自分で描いた絵は、背景が透明な画像として保存できる', /\.png$/.test(download.suggestedFilename()), download.suggestedFilename());
+  { const fs = await import('node:fs'), head = fs.readFileSync(await download.path()).subarray(1, 4).toString();
+    check(r, '保存する画像は、WebP で持っている絵も PNG にして出す（設計書 3.18）', head === 'PNG', head); }
+  // 描いた絵は WebP にして、セーブ本体とは別に images に置く（設計書 3.18）。セーブは描いたあとの自動保存で済んでいる
+  { const types = await page.evaluate(() => new Promise((res, rej) => { const q = indexedDB.open('oekaki-kurashi-v2'); q.onerror = () => rej(q.error);
+      q.onsuccess = () => { const g = q.result.transaction('images').objectStore('images').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.map(b => b.type)); }; }; }));
+    check(r, '自分で描いた絵は WebP で、セーブ本体とは別に保存される', types.includes('image/webp'), types.join()); }
   await page.screenshot({ path: OUT + 'smoke-sketch.png' });
   await page.click('[data-act="back"]'); await waitForModalSelector('.sketch-grid'); // 待つ：スケッチブックの一覧に戻る
   await page.screenshot({ path: OUT + 'smoke-sketchbook.png' });

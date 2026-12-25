@@ -44,29 +44,128 @@ function penDish(id) {
 }
 
 // ---- 保存（IndexedDB、だめなら localStorage） ----
+// kv：セーブ本体（'state'）　images：描いた絵（設計書 3.18。絵の id → Blob）
 function idb() {
   return new Promise((res, rej) => {
-    const q = indexedDB.open(KEY, 1);
-    q.onupgradeneeded = () => q.result.createObjectStore('kv');
+    const q = indexedDB.open(KEY, 2);
+    q.onupgradeneeded = () => { for (const n of ['kv', 'images']) if (!q.result.objectStoreNames.contains(n)) q.result.createObjectStore(n); };
     q.onsuccess = () => res(q.result);
     q.onerror = () => rej(q.error);
   });
 }
 let dbp = null;
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+// ---- 描いた絵の保存（設計書 3.18） ----
+// セーブ本体の絵は、2つの形のどちらか（どちらも正式な形。古いセーブ用の一時的な形ではない）
+//   img:<id>：images に1枚ずつ Blob で置いた絵を指す（ふつうはこちら）
+//   data: の文字：セーブ本体にじかに入った絵（新しく描いた絵、IndexedDB が使えず localStorage に入れたとき、古いセーブ）
+// 遊んでいる間（メモリの中の state）は、絵を blob: の URL で持つ。画面側は、いままでどおり image をそのまま <img> や絵の板に使える
+// data: の文字の絵は、次に保存するときに Blob にして images に入れ、state の中を blob: の URL に置き換える
+// images から読めなかった絵は、名前を消さずに代わりの絵（MISSING）を出す。保存するときは img:<id> に戻すので、読めるようになれば絵も戻る
+const IMG = 'img:';
+const MISSING = 'assets/missing.svg#'; // 読めなかった絵の代わり。#<id> を付けて、1枚ずつ違う URL にする（URL から id に戻せるように）
+const pics = { url: new Map(), id: new Map(), waiting: new Map() }; // id → URL、URL → id、まだ images に入っていない絵（id → { blob, data }）
+const isData = v => typeof v === 'string' && v.startsWith('data:image/');
+export const isMissing = v => typeof v === 'string' && v.startsWith(MISSING);
+// state の中で、読めなかった絵の数（起動時の知らせに使う）
+export function missingPictures(s) {
+  let n = 0;
+  eachString(s, v => { if (isMissing(v)) n++; });
+  return n;
+}
+// state の中の文字を、すべて fn に通す（fn が文字を返したら、そこを置き換える）
+function eachString(o, fn) {
+  if (!o || typeof o !== 'object') return;
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    if (typeof v === 'string') { const n = fn(v); if (typeof n === 'string') o[k] = n; }
+    else eachString(v, fn);
+  }
+}
+function dataToBlob(data) {
+  const [head, body] = data.split(','), type = head.slice(5).split(';')[0], bin = atob(body), a = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return new Blob([a], { type });
+}
+function adopt(id, blob) {
+  const url = URL.createObjectURL(blob);
+  pics.url.set(id, url); pics.id.set(url, id);
+  return url;
+}
+function hold(id) {
+  const url = MISSING + id;
+  pics.url.set(id, url); pics.id.set(url, id);
+  return url;
+}
+// 新しく描いた絵を blob: の URL に置き換える（images に入れるのは save）
+function takeNewPictures(s) {
+  eachString(s, v => {
+    if (!isData(v)) return;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), blob = dataToBlob(v);
+    pics.waiting.set(id, { blob, data: v });
+    return adopt(id, blob);
+  });
+}
+// セーブ本体に入れる形の写し（blob: の URL → img:<id>）。dataFor：images に入っていない絵は、data: の文字のまま入れる（localStorage 用）
+function bodyOf(s, dataFor = false) {
+  const c = structuredClone(s);
+  eachString(c, v => {
+    const id = pics.id.get(v);
+    if (id == null) return;
+    return dataFor && pics.waiting.has(id) ? pics.waiting.get(id).data : IMG + id;
+  });
+  return c;
+}
+// 読み込んだセーブの img:<id> を、images の絵の blob: の URL にする。読めない絵（IndexedDB が使えない・絵がない）は代わりの絵に
+// prune：セーブから指されていない絵を images から消す（すてた絵など）。読めない絵が1枚でもあるときは消さない（どこかおかしいので、念のため）
+export async function attachPictures(s, prune = false) {
+  const ids = new Set();
+  eachString(s, v => { if (v.startsWith(IMG)) ids.add(v.slice(IMG.length)); });
+  let store = null;
+  try {
+    dbp = dbp || idb();
+    store = (await dbp).transaction('images', prune ? 'readwrite' : 'readonly').objectStore('images');
+  } catch {}
+  if (store) {
+    for (const id of ids) {
+      if (pics.url.has(id) && !isMissing(pics.url.get(id))) continue;
+      const blob = await req(store.get(id)).catch(() => null);
+      if (blob) adopt(id, blob);
+    }
+    const all = [...ids].every(id => pics.url.has(id) && !isMissing(pics.url.get(id)));
+    if (prune && all) for (const key of await req(store.getAllKeys())) if (!ids.has(key)) store.delete(key);
+  }
+  eachString(s, v => {
+    if (!v.startsWith(IMG)) return;
+    const id = v.slice(IMG.length), url = pics.url.get(id);
+    return url && !isMissing(url) ? url : hold(id);
+  });
+}
+// 書き出し用（文字のセーブ）：blob: の URL を data: の文字に戻した写し。読めない絵は img:<id> のまま（名前を消さない）
+export async function portable(s) {
+  const c = structuredClone(s), urls = new Set();
+  eachString(c, v => { if (isMissing(v)) return IMG + pics.id.get(v); if (pics.id.has(v)) urls.add(v); });
+  const data = new Map();
+  for (const url of urls) {
+    const blob = await (await fetch(url)).blob();
+    data.set(url, await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); }));
+  }
+  eachString(c, v => data.get(v));
+  return c;
+}
+
 export async function load() {
   try {
     dbp = dbp || idb();
     const db = await dbp;
-    const v = await new Promise((res, rej) => {
-      const r = db.transaction('kv').objectStore('kv').get('state');
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
-    if (valid(v)) return v;
+    const v = await req(db.transaction('kv').objectStore('kv').get('state'));
+    if (valid(v)) { await attachPictures(v, true); return v; }
   } catch {}
+  // IndexedDB が使えないときは localStorage から。data: の文字の絵はそのまま使え、img:<id> の絵は読めれば読む（読めなければ代わりの絵）
   try {
     const v = JSON.parse(localStorage.getItem(KEY));
-    if (valid(v)) return v;
+    if (valid(v)) { await attachPictures(v); return v; }
   } catch {}
   return newState();
 }
@@ -76,19 +175,26 @@ let failForTest = false;
 export const setSaveFailForTest = on => (failForTest = on);
 export async function save(s) {
   if (failForTest) return 'failed';
+  takeNewPictures(s);
   try {
     dbp = dbp || idb();
     const db = await dbp;
+    const waiting = [...pics.waiting];
     await new Promise((res, rej) => {
-      const t = db.transaction('kv', 'readwrite');
-      t.objectStore('kv').put(structuredClone(s), 'state');
+      // 新しい絵とセーブ本体を、1つのまとまりで入れる（片方だけ入ることがないように）
+      const t = db.transaction(['kv', 'images'], 'readwrite');
+      for (const [id, { blob }] of waiting) t.objectStore('images').put(blob, id);
+      t.objectStore('kv').put(bodyOf(s), 'state');
       t.oncomplete = res;
       t.onerror = () => rej(t.error);
       t.onabort = () => rej(t.error); // 容量が足りないときは abort になる
     });
+    for (const [id] of waiting) pics.waiting.delete(id);
     return 'ok';
   } catch {
-    try { localStorage.setItem(KEY, JSON.stringify(s)); return 'fallback'; } catch { return 'failed'; }
+    // IndexedDB が使えないときは localStorage に。まだ images に入っていない絵は data: の文字のまま入れ、容量が許すかぎり遊べるようにする
+    // images に入っている絵（読めなかった絵も）は img:<id> のまま。名前を消さないので、IndexedDB が使えるようになれば絵も戻る
+    try { localStorage.setItem(KEY, JSON.stringify(bodyOf(s, true))); return 'fallback'; } catch { return 'failed'; }
   }
 }
 // 保存しているものをすべて消す（最初からやり直す）
@@ -97,8 +203,8 @@ export async function wipe() {
     dbp = dbp || idb();
     const db = await dbp;
     await new Promise((res, rej) => {
-      const t = db.transaction('kv', 'readwrite');
-      t.objectStore('kv').clear();
+      const t = db.transaction(['kv', 'images'], 'readwrite');
+      t.objectStore('kv').clear(); t.objectStore('images').clear();
       t.oncomplete = res;
       t.onerror = () => rej(t.error);
     });
