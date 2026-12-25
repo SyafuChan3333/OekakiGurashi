@@ -1,6 +1,6 @@
 // 描いた絵の保存（設計書 3.18）：絵はセーブ本体と分けて IndexedDB の images に1枚ずつ
 // セーブ本体の絵は img:<id>（images を指す）か data: の文字（じかに入っている）のどちらか。どちらも正式な形なので、ここで確かめることは
-// 正式リリースのあとも残す。正式リリースまでの補正（消してよいもの）は、そう書いたところだけ
+// 正式リリースのあとも残す。仮のマイグレーション（正式リリースで消してよいもの。設計書 6章）は、そう書いたところだけ
 import { open, passSplash, check, finish } from './helpers.mjs';
 
 const { page, errors, close, url } = await open();
@@ -46,7 +46,7 @@ await page.addInitScript(() => {
 
 // 1. data: の文字の絵がじかに入ったセーブ（古いセーブ・localStorage に入れたセーブと同じ形）を用意する
 // ゲームが読み込む前に入れたいので、同じ場所の別のページ（絵ファイル）を開いてから書く
-// 正式リリースまでの補正：データベースを版1（images のしまい場所がない）で作る。正式リリースで版1を読まなくなったら、版2で作る
+// 仮のマイグレーション：データベースをバージョン1（images の入れ物がない）で作る。正式リリースでバージョン1を読まなくなったら、バージョン2で作る
 await page.goto(url + 'assets/favicon.svg');
 await page.evaluate(async DB => {
   const S = await import('/js/store.js');
@@ -57,7 +57,7 @@ await page.evaluate(async DB => {
   s.started = true;
   s.pet = { name: 'むかし', personality: 'curious', image: pic, self: true, createdDay: 1, drawnDay: 1, layers: { line: pic, color: pic } };
   s.decor.wall.push({ id: 'd-old', image: pic, self: true, drawnDay: 1 }); s.placed.wall1 = 'd-old';
-  // 最初に開いたゲームのページが、版2のデータベースを作っていることがあるので、消してから作る
+  // 最初に開いたゲームのページが、バージョン2のデータベースを作っていることがあるので、消してから作る
   await new Promise((res, rej) => { const q = indexedDB.deleteDatabase(DB); q.onsuccess = res; q.onerror = () => rej(q.error); });
   const db = await new Promise((res, rej) => { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
   await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(s, 'state'); t.oncomplete = res; t.onerror = () => rej(t.error); });
@@ -69,7 +69,7 @@ await page.goto(url + 'index.html');
 await passSplash(page); // 待つ：起動の完了（起動時のセーブまで済んでいる）
 await page.waitForSelector('#pet-card'); // 待つ：続きから、おへやが開く
 let db = await readDb();
-check(r, '（正式リリースまで）版1のデータベースからも開ける', db.keys.length >= 1);
+check(r, '（仮のマイグレーション）データベースのバージョン1からも開ける', db.keys.length >= 1);
 check(r, 'data: の文字の絵は、読み込んだあと images に移り、セーブ本体には残らない', !db.text.includes('data:image') && db.text.includes('"img:') && db.keys.length >= 1, `絵 ${db.keys.length} 枚`);
 check(r, '同じ絵が何か所にあっても、それぞれ名前で指す', (db.text.match(/"img:/g) || []).length === 4);
 const first = await petSrc();
