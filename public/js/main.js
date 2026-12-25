@@ -383,13 +383,15 @@ function decorMenu(slot) {
       <span>${where(p)}${p.drawnDay != null ? `<small>${p.drawnDay}日め</small>` : ''}</span>
       ${p.self ? `<i class="self-mark" title="自分で描いた絵">${icon('pen', 16)}</i>` : ''}</button>`).join('')}</div>` : `<p class="note">描いた${label}が、ここに並びます。</p>`}
     <button class="btn wide" data-act="new" ${full ? 'disabled' : ''}>${icon('pen', 20)} 新しい${label}を描く</button>
-    ${full ? `<p class="note">${label}は${S.DECOR_MAX}までです。</p>` : ''}
-    ${here ? '<button class="btn wide" data-act="off">はずす</button>' : ''}`, {
+    ${full ? `<p class="note">${label}は${S.DECOR_MAX}までです。しまうと、また描けます。</p>` : ''}
+    ${here ? '<button class="btn wide" data-act="off">はずす</button>' : ''}
+    ${list.length ? '<button class="btn wide" data-act="away">しまう</button>' : ''}`, {
     wide: true,
     onAct: async (a, el) => {
       // ほかの置き場所からはずれることもあるので、置き場所は全部置き直す
       if (a === 'put') { S.place(state, slot, el.dataset.id); refreshDecor(); closeModal(); await persist(); }
       if (a === 'off') { S.place(state, slot, null); refreshDecor(); closeModal(); await persist(); }
+      if (a === 'away') putAwayMenu(slot.size, [...state.decor[slot.size]].reverse(), it => where(it) === 'ここに置く' ? '' : 'かざっている', () => { refreshDecor(); decorMenu(slot); });
       if (a === 'new') {
         closeModal();
         const gallery = slot.size === 'wall' ? PEN.poster : PEN.decor.filter(d => d.size === slot.size);
@@ -441,9 +443,11 @@ function shopMenu() {
   }).join('');
   modal(`<h2>コンビニ</h2><p class="note">おさいふ：${state.coins.toLocaleString()}コイン</p>
     <h3 class="sub">ごはん</h3><div class="pen-grid">${sec('food')}</div>
-    <h3 class="sub">おもちゃ</h3><div class="pen-grid">${sec('toy')}</div>`, {
+    <h3 class="sub">おもちゃ</h3><div class="pen-grid">${sec('toy')}</div>
+    ${state.shop.length ? '<button class="btn wide" data-act="away">描いた商品をしまう</button>' : ''}`, {
     wide: true,
     onAct: async (a, el) => {
+      if (a === 'away') return putAwayMenu('shop', [...state.shop].reverse(), it => state.bag[it.id] ? 'バッグにある' : '', shopMenu);
       if (a === 'owned') return toast('もう持っています。バッグから遊べます');
       if (a !== 'buy') return;
       const it = S.buyItem(state, el.dataset.id);
@@ -454,7 +458,7 @@ function shopMenu() {
   });
 }
 function newItem() {
-  if (S.shopFull(state)) return modal(`<h2>新しい商品を描く</h2><p class="note">商品は${S.SHOP_MAX}個までです。</p>`);
+  if (S.shopFull(state)) return modal(`<h2>新しい商品を描く</h2><p class="note">商品は${S.SHOP_MAX}個までです。お店の一覧の「描いた商品をしまう」で空けると、また描けます。</p>`);
   const disc = Math.round((1 - SELF_DISCOUNT) * 100);
   modal(`<h2>新しい商品を描く</h2><p class="note">描いた商品はお店に並びます。自分で描くと${disc}%引きで買えます。</p>
     <div class="list">
@@ -599,6 +603,24 @@ async function chase() {
   await persist(); renderHUD();
 }
 
+// ---- しまう（設計書 3.9）：一覧から外して、スケッチブックにしまう。スケッチブックから「また使う」で戻せる ----
+// list：S.putAway の list　items：並べる物　note(item)：添えることば　back：しまったあと（やめたとき）に戻る画面
+function putAwayMenu(list, items, note, back) {
+  modal(`<h2>しまう</h2><p class="note">しまった絵はスケッチブックに残ります。「また使う」で戻せます。</p>
+    <div class="pen-grid">${items.map(it => {
+      const no = S.cantPutAway(state, list, it.id);
+      return `<button class="pen-item" data-act="put" data-id="${it.id}" ${no ? 'disabled' : ''}><img src="${it.image}" alt="" draggable="false"><span>${esc(it.name || '')}${note(it) ? `<small>${note(it)}</small>` : ''}</span>${it.self ? `<i class="self-mark" title="自分で描いた絵">${icon('pen', 16)}</i>` : ''}</button>`;
+    }).join('')}</div>
+    <button class="btn wide" data-act="back">もどる</button>`, {
+    wide: true,
+    onAct: async (a, el) => {
+      if (a === 'close') return;
+      closeModal();
+      if (a === 'put') { S.putAway(state, list, el.dataset.id); toast('スケッチブックにしまいました'); await persist(); renderHUD(); }
+      back();
+    },
+  });
+}
 // ---- スケッチブック（設計書 2.6）：これまでの絵を見返す。自分で描いた絵は保存・共有できる ----
 function sketchbook() {
   const list = S.sketchbook(state);
@@ -617,27 +639,58 @@ function sketch(x) {
   modal(`<h2>${esc(x.name || SKETCH_KINDS[x.kind])}</h2>
     <div class="paper"><img src="${x.image}" alt="" draggable="false"></div>
     <p class="note">${SKETCH_KINDS[x.kind]}${x.note ? `（${x.note}）` : ''}${x.day == null ? '' : ` · ${x.day}日め`}${x.self ? ' · 自分で描いた絵' : ' · 魔法のペンが描いた絵'}</p>
+    ${x.stored ? `<button class="btn wide primary" data-act="restore" ${S.restoreFull(state, x.id) ? 'disabled' : ''}>また使う</button>${S.restoreFull(state, x.id) ? '<p class="note">いっぱいなので戻せません。ほかの絵をしまうと戻せます。</p>' : ''}` : ''}
     ${x.self ? `${canShare ? '<button class="btn primary wide" data-act="share">共有する</button>' : ''}
       <button class="btn wide${canShare ? '' : ' primary'}" data-act="save">保存する</button>`
       : '<p class="note">魔法のペンが描いた絵は、保存・共有できません。</p>'}
+    ${x.ref ? `<button class="btn wide" data-act="throw" ${S.cantThrowAway(state, x.ref) ? 'disabled' : ''}>すてる</button>` : ''}
     <button class="btn wide" data-act="back">もどる</button>`, {
     onAct: async a => {
       if (a === 'back') return sketchbook();
+      if (a === 'throw') return throwAwayMenu(x);
+      if (a === 'restore') {
+        const list = S.restore(state, x.id);
+        toast(list === 'menu' ? 'メニューに戻しました' : list === 'shop' ? 'お店に戻しました' : '飾りの一覧に戻しました。模様替えから置けます');
+        await persist(); renderHUD(); return sketchbook();
+      }
       if (!x.self) return; // 魔法のペンの絵は外に出さない（設計書 2.7）
       if (S.isMissing(x.image)) return toast('この絵はいま読み込めません'); // 代わりの絵を外に出さない（設計書 3.18）
       const file = await sketchFile(x);
-      if (a === 'save') {
-        const url = URL.createObjectURL(file), link = document.createElement('a');
-        link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        toast('画像を保存しました');
-      }
+      if (a === 'save') { await downloadSketch(x, file); toast('画像を保存しました'); }
       if (a === 'share') {
         try { await navigator.share({ files: [file], text: `おえかき暮らしで描いた${x.name || SKETCH_KINDS[x.kind]}`, url: location.origin + location.pathname }); }
         catch (e) { if (e?.name !== 'AbortError') toast('共有できませんでした'); }
       }
     },
   });
+}
+// すてる（設計書 3.18）：もとに戻せないので確かめる。自分で描いた絵は、ダウンロードしてからすてられる
+function throwAwayMenu(x) {
+  const inList = x.ref.list && x.ref.list !== 'memories';
+  const where = { menu: 'メニュー', shop: 'お店' }[x.ref.list] || (inList ? '飾りの一覧' : '');
+  const canSave = x.self && !S.isMissing(x.image); // 読めない絵は、代わりの絵を外に出さないので、ダウンロードできない
+  modal(`<h2>この絵をすてる？</h2><div class="paper small"><img src="${x.image}" alt="" draggable="false"></div>
+    <p class="note">すてた絵は、もとに戻せません。${inList ? `${where}からも外れます。` : ''}${(x.kind === 'food' || x.kind === 'toy') ? 'バッグの中の分もなくなります。' : ''}</p>
+    ${canSave ? '<button class="btn primary wide" data-act="save-throw">ダウンロードしてからすてる</button>' : ''}
+    <button class="btn wide${canSave ? '' : ' primary'}" data-act="throw">すてる</button>
+    <button class="btn wide" data-act="back">もどる</button>`, {
+    onAct: async a => {
+      if (a === 'back') return sketch(x);
+      if (a !== 'throw' && a !== 'save-throw') return;
+      if (a === 'save-throw') { await downloadSketch(x); }
+      S.throwAway(state, x.ref);
+      if (page === 'room' || page === 'cafe') refreshDecor(); // 置いていた飾りなら、その場からも外す
+      toast('すてました'); await persist(); renderHUD(); sketchbook();
+    },
+  });
+}
+// 絵を PNG のファイルとしてダウンロードする（自分で描いた絵だけ。設計書 2.6・2.7）
+async function downloadSketch(x, file) {
+  if (!x.self) return;
+  file ??= await sketchFile(x);
+  const url = URL.createObjectURL(file), link = document.createElement('a');
+  link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 // 保存・共有用の画像ファイル（背景は透明のまま。受け取った人は「見本を見せる」で持ち込める）
 // 絵は WebP で持っていることがあるので、受け取る側で開けるよう PNG にして出す（設計書 3.18）
@@ -660,9 +713,11 @@ function cafeMenu() {
   modal(`<h2>メニュー（${CATEGORIES[g.wants].name}）</h2>
     ${list.length ? `<div class="pen-grid">${list.map(m => `<button class="pen-item ${m.id === state.cafe.picked ? 'on' : ''}" data-act="pick" data-id="${m.id}" ${state.cafe.step !== 'order' ? 'disabled' : ''}><img src="${m.image}" alt="" draggable="false"><span>${esc(m.name)}${m.self ? ' ✎' : ''}<br><small>${m.price}コイン</small></span></button>`).join('')}</div>` : '<p class="note">この種類の料理がまだありません。</p>'}
     <button class="btn wide" data-act="new" ${state.cafe.step !== 'order' || S.menuFull(state) ? 'disabled' : ''}>${icon('pen', 20)} 新しい料理を描く</button>
-    ${S.menuFull(state) ? `<p class="note">メニューは${S.MENU_MAX}品までです。</p>` : ''}`, {
+    ${S.menuFull(state) ? `<p class="note">メニューは${S.MENU_MAX}品までです。しまうと、また描けます。</p>` : ''}
+    <button class="btn wide" data-act="away">メニューをしまう</button>`, {
     wide: true,
     onAct: async (a, el) => {
+      if (a === 'away') return putAwayMenu('menu', state.cafe.menu, m => S.cantPutAway(state, 'menu', m.id) ? '作っている' : '', cafeMenu);
       if (a === 'pick') { S.pickDish(state, el.dataset.id); closeModal(); say('pet', 'それにするね'); await persist(); renderHUD(); }
       if (a === 'new') { closeModal(); await newDish(); }
     },
