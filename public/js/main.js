@@ -43,6 +43,17 @@ async function checkSave() {
   }));
 }
 
+// 新しいゲームがセーブを持っているときは、このページでは遊ばせず、読み込み直してもらう（設計書 3.18）
+// 'newer'：起動したときに、もっと新しいゲームのセーブがあった　'replaced'：遊んでいる間に、ほかのタブで新しいゲームが開いた
+function reloadNeeded(why) {
+  modal(`<h2>新しいゲームがあります</h2><p class="note">${why === 'newer' ? 'このセーブは、新しいゲームで保存されています。' : 'ほかのタブで、新しいゲームが開かれました。'}ページを読み込み直すと、続きから遊べます。</p>
+    <button class="btn primary wide" data-act="reload">読み込み直す</button>`, { closable: false, onAct: a => { if (a === 'reload') location.reload(); } });
+}
+S.whenStorageBlocked(why => {
+  if (why === 'waiting') return toast('ほかのタブでこのゲームを閉じると、続きます');
+  if (document.body.dataset.ready) reloadNeeded(why); // 起動の途中なら、起動画面のあとで出す（init）
+});
+
 // しばらく続けて遊んでくれた人（3日目から）に、一度だけ書き出しをすすめる（設計書 3.18）
 async function suggestBackup() {
   if (!S.shouldSuggestBackup(state) || modalOpen()) return;
@@ -90,6 +101,7 @@ async function init() {
   settingsInputs();
   go('room');
   await splashReady(state.started ? state.pet?.image : null);
+  if (S.storageBlocked()) { reloadNeeded(S.storageBlocked()); document.body.dataset.ready = '1'; return; } // 起動が終わった印も付ける（テストが待つ）
   await checkSave();
   if (S.missingPictures(state)) toast('描いた絵の一部を読み込めませんでした'); // 名前は残っているので、読めるようになれば戻る（設計書 3.18）
   S.askToKeep(); // できるだけ長く残してもらう（設計書 3.18）

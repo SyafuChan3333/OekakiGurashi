@@ -5,7 +5,7 @@ import { open, passSplash, check, finish } from './helpers.mjs';
 
 const { page, errors, close, url } = await open();
 const r = [];
-// ページの中で IndexedDB を読み書きする（ゲームと同じデータベース。名前は store.js の KEY。localStorage の名前も同じ）
+// ページの中で IndexedDB を読み書きする（ゲームと同じデータベース。名前は store.js の DB_NAME。localStorage のキー LS_KEY も同じ文字）
 const DB = 'oekaki-kurashi-v2';
 const readDb = () => page.evaluate(async DB => {
   const db = await new Promise((res, rej) => { const q = indexedDB.open(DB); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -46,7 +46,7 @@ await page.addInitScript(() => {
 
 // 1. data: の文字の絵がじかに入ったセーブ（古いセーブ・localStorage に入れたセーブと同じ形）を用意する
 // ゲームが読み込む前に入れたいので、同じ場所の別のページ（絵ファイル）を開いてから書く
-// 正式リリースまでの補正：データベースを版1（images のしまい場所がない）で作る。正式リリースで版1を読まなくなったら、版2で作る
+// データベースはバージョン1（images の入れ物がない）で作る。バージョン1から開ける道も、ずっと使う道（設計書 3.18「IndexedDB の名前とバージョン」）
 await page.goto(url + 'assets/favicon.svg');
 await page.evaluate(async DB => {
   const S = await import('/js/store.js');
@@ -69,7 +69,7 @@ await page.goto(url + 'index.html');
 await passSplash(page); // 待つ：起動の完了（起動時のセーブまで済んでいる）
 await page.waitForSelector('#pet-card'); // 待つ：続きから、おへやが開く
 let db = await readDb();
-check(r, '（正式リリースまで）版1のデータベースからも開ける', db.keys.length >= 1);
+check(r, 'データベースのバージョン1からも開ける（入れ物の作り方を、続きから順に通す）', db.keys.length >= 1);
 check(r, 'data: の文字の絵は、読み込んだあと images に移り、セーブ本体には残らない', !db.text.includes('data:image') && db.text.includes('"img:') && db.keys.length >= 1, `絵 ${db.keys.length} 枚`);
 check(r, '同じ絵が何か所にあっても、それぞれ名前で指す', (db.text.match(/"img:/g) || []).length === 4);
 const first = await petSrc();
@@ -234,6 +234,32 @@ const back = await page.evaluate(async KEY => {
   return s.pet.image;
 }, DB);
 check(r, 'IndexedDB が使えるようになると、localStorage のセーブの名前から絵が戻る', back.startsWith('blob:'), back.slice(0, 20));
+
+// 12. 遊んでいる間に、ほかのタブで新しいゲーム（データベースのバージョンが上）が開く → こちらは接続を譲り、読み込み直してもらう
+// 新しいゲームのふりは、いまのバージョンより1つ上でデータベースを開いて作る（このあとの確かめは、すべてこの上で）
+// テストの道具の都合で、別のタブではなく同じページから開く（ゲームの接続から見れば、別の接続なので同じこと）
+const lsBefore = await page.evaluate(KEY => localStorage.getItem(KEY), DB);
+const upgraded = await page.evaluate(DB => new Promise(res => {
+  const peek = indexedDB.open(DB);
+  peek.onsuccess = () => {
+    const v = peek.result.version; peek.result.close();
+    const q = indexedDB.open(DB, v + 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('newer');
+    q.onsuccess = () => { q.result.close(); res(v + 1); };
+    q.onblocked = () => res('blocked'); // 古いタブが接続を譲らないと、ここで止まる
+  };
+}), DB);
+check(r, '新しいゲームがデータベースを新しくしようとすると、開いているゲームは接続を譲る', typeof upgraded === 'number', String(upgraded));
+await page.waitForSelector('#modal-root:not([hidden]) [data-act="reload"]'); // 待つ：読み込み直してほしい、の知らせが開く
+check(r, '譲ったあとは、読み込み直してもらう', (await page.textContent('.sheet')).includes('ほかのタブで、新しいゲーム'));
+
+// 13. 新しいゲームのデータベースがあるところで、古いゲームを開く → localStorage に逃げず、読み込み直してもらう
+await page.reload();
+await passSplash(page); // 待つ：起動の完了（読み込み直してほしい、の知らせを出したところで止まる）
+await page.waitForSelector('#modal-root:not([hidden]) [data-act="reload"]'); // 待つ：知らせが開く
+check(r, '新しいゲームのセーブがあると、古いゲームは遊ばずに、読み込み直してもらう', (await page.textContent('.sheet')).includes('新しいゲームで保存されています') && !(await page.locator('.sheet-close').count()));
+const saved = await page.evaluate(async () => (await import('/js/store.js')).save((await import('/js/store.js')).newState()));
+check(r, 'そのときは、localStorage にもセーブしない（セーブが2つに分かれないように）', saved === 'failed' && await page.evaluate(KEY => localStorage.getItem(KEY), DB) === lsBefore);
 
 finish(r, errors);
 await close();
