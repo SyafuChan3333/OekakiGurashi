@@ -1,7 +1,12 @@
 // ゲームの状態とルール。画面描画からは切り離す（6章）。
 import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, WALKS, WALK_TIERS, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
 
-const KEY = 'oekaki-kurashi-v2';
+// IndexedDB のデータベースの名前と、localStorage のキー（設計書 3.18「IndexedDB の名前とバージョン」）
+// 名前を変えると、空の別のデータベースになり、前のセーブが読めなくなる。だから正式リリースまでは変えない
+// 末尾の -v2 はバージョンではなく、名前の一部（はじめからこの名前だった）
+// 修正予定：正式リリースのとき（セーブを引き継がずにやり直せるとき）に、まぎらわしくない名前に変える（設計書 6章・8章）
+const DB_NAME = 'oekaki-kurashi-v2';
+const LS_KEY = 'oekaki-kurashi-v2'; // localStorage のキー。中身は DB_NAME と同じだが、役目が別なので分けて持つ（変えるときも同じく正式リリースで）
 // 描いた物の id。同じ時刻に2つ作っても、かぶらないように乱数を足す（しまった物とも、かぶらないように）
 const uid = head => head + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 export const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
@@ -48,13 +53,39 @@ function penDish(id) {
 }
 
 // ---- 保存（IndexedDB、だめなら localStorage） ----
-// kv：セーブ本体（'state'）　images：描いた絵（設計書 3.18。絵の id → Blob）
+// データベースの中の入れ物（object store）の作り方を、データベースのバージョンの順に並べる（設計書 3.18）
+// バージョン N のデータベースは、DB_STEPS の 1〜N 番目を通ったもの。入れ物を足す・消す・作り直すときは、ここに1つ足す
+// （一度入れた手順は書き換えない。新しくはじめる人も、いつも1番目から順に通る）
+// セーブの中身の書き方が変わるだけなら、ここではなく、フォーマットのバージョン（セーブの v。設計書 6章）のほう
+const DB_STEPS = [
+  db => db.createObjectStore('kv'),     // 1：セーブ本体（'state'）
+  db => db.createObjectStore('images'), // 2：描いた絵（絵の id → Blob。#78）
+];
+const DB_VERSION = DB_STEPS.length;
+// IndexedDB が使えるのに、このページからは使ってはいけないとき（設計書 3.18）
+//   'newer'：もっと新しいゲームが、新しいバージョンでデータベースを作っている（古いタブ・古いブランチ）
+//   'replaced'：開いている間に、新しいゲームがデータベースを新しくしようとした
+// このときは localStorage にも逃げない（セーブが2つに分かれてしまうので）。読み込み直してもらう
+let blocked = null, onBlocked = () => {};
+export const storageBlocked = () => blocked;
+export const whenStorageBlocked = fn => (onBlocked = fn);
+const block = why => { if (!blocked) { blocked = why; onBlocked(why); } };
 function idb() {
   return new Promise((res, rej) => {
-    const q = indexedDB.open(KEY, 2);
-    q.onupgradeneeded = () => { for (const n of ['kv', 'images']) if (!q.result.objectStoreNames.contains(n)) q.result.createObjectStore(n); };
-    q.onsuccess = () => res(q.result);
-    q.onerror = () => rej(q.error);
+    const q = indexedDB.open(DB_NAME, DB_VERSION);
+    q.onupgradeneeded = e => { for (let i = e.oldVersion; i < DB_STEPS.length; i++) DB_STEPS[i](q.result); };
+    q.onsuccess = () => {
+      const db = q.result;
+      // 新しいゲームがデータベースを新しくしたいときは、こちらの接続を閉じて譲る（閉じないと、相手はずっと待たされる）
+      db.onversionchange = () => { db.close(); dbp = null; block('replaced'); };
+      res(db);
+    };
+    q.onerror = () => {
+      if (q.error?.name === 'VersionError') block('newer');
+      dbp = null; rej(q.error);
+    };
+    // 古いゲームが接続を閉じずに開いたままだと、ここで待たされる（閉じてもらえば続く）
+    q.onblocked = () => onBlocked('waiting');
   });
 }
 let dbp = null;
@@ -202,15 +233,17 @@ export function stateFromFiles(files) {
 }
 
 export async function load() {
+  if (blocked) return newState();
   try {
     dbp = dbp || idb();
     const db = await dbp;
     const v = await req(db.transaction('kv').objectStore('kv').get('state'));
     if (valid(v)) { await attachPictures(v, true); return v; }
   } catch {}
+  if (blocked) return newState(); // 新しいゲームのデータベースがあるときは、localStorage の古いセーブを読まない
   // IndexedDB が使えないときは localStorage から。data: の文字の絵はそのまま使え、img:<id> の絵は読めれば読む（読めなければ代わりの絵）
   try {
-    const v = JSON.parse(localStorage.getItem(KEY));
+    const v = JSON.parse(localStorage.getItem(LS_KEY));
     if (valid(v)) { await attachPictures(v); return v; }
   } catch {}
   return newState();
@@ -220,7 +253,7 @@ export async function load() {
 let failForTest = false;
 export const setSaveFailForTest = on => (failForTest = on);
 export async function save(s) {
-  if (failForTest) return 'failed';
+  if (failForTest || blocked) return 'failed';
   takeNewPictures(s);
   try {
     dbp = dbp || idb();
@@ -244,9 +277,10 @@ export async function save(s) {
     for (const [id] of waiting) pics.waiting.delete(id);
     return 'ok';
   } catch {
+    if (blocked) return 'failed'; // 新しいゲームのデータベースがあるときは、localStorage に逃げない（セーブが2つに分かれる）
     // IndexedDB が使えないときは localStorage に。まだ images に入っていない絵は data: の文字のまま入れ、容量が許すかぎり遊べるようにする
     // images に入っている絵（読めなかった絵も）は img:<id> のまま。名前を消さないので、IndexedDB が使えるようになれば絵も戻る
-    try { localStorage.setItem(KEY, JSON.stringify(bodyOf(s, true))); return 'fallback'; } catch { return 'failed'; }
+    try { localStorage.setItem(LS_KEY, JSON.stringify(bodyOf(s, true))); return 'fallback'; } catch { return 'failed'; }
   }
 }
 // 保存しているものをすべて消す（最初からやり直す）
@@ -261,7 +295,7 @@ export async function wipe() {
       t.onerror = () => rej(t.error);
     });
   } catch {}
-  try { localStorage.removeItem(KEY); } catch {}
+  try { localStorage.removeItem(LS_KEY); } catch {}
 }
 export const valid = s => !!s && s.v === 1 && typeof s.day === 'number' && s.cafe && Array.isArray(s.cafe.menu);
 // 古いセーブに足りない項目を補い、古いフォーマットを直す
