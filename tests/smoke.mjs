@@ -334,7 +334,16 @@ try {
   await page.waitForSelector('[data-act="ok"]', { timeout: 5000 });
   check(r, '魔法のペンの描き上がりに「自分で描き直す」がない', !(await page.locator('[data-act="redraw"]').count()) && await page.locator('[data-act="back"]').count());
   await page.click('[data-act="ok"]'); await waitForModalClosed(); // 待つ：新しい絵が相棒に入り、ポップアップが閉じる
-  for (let i = 0; i < 3; i++) { await page.click('#settings'); await waitForModalSelector('details.debug'); await page.click('details.debug summary'); await page.click('[data-act="dbg-day"]'); await waitForModalClosed(); } // 待つ：設定が開く → 次の日になってポップアップが閉じる
+  // 3日目になると、一度だけ書き出しのおすすめが出る（設計書 3.18）
+  let suggested = 0;
+  for (let i = 0; i < 3; i++) {
+    await page.click('#settings'); await waitForModalSelector('details.debug'); await page.click('details.debug summary'); await page.click('[data-act="dbg-day"]'); await waitForModalClosed(); // 待つ：設定が開く → 次の日になってポップアップが閉じる
+    const day = parseInt(await page.textContent('#day'));
+    if (day === 3) { await waitForModalSelector('[data-act="later"]'); suggested++; // 待つ：書き出しのおすすめが開く（保存のあとに出る）
+      check(r, '3日目になると、書き出しのおすすめが出る', (await page.textContent('.sheet')).includes('セーブを書き出しておく'));
+      await page.click('[data-act="later"]'); await waitForModalClosed(); } // 待つ：「あとで」で閉じる
+  }
+  check(r, '書き出しのおすすめは一度だけ（4日目以降は出ない）', suggested === 1 && !(await page.locator('#modal-root:not([hidden])').count()));
   await page.click('#pet-card'); await waitForModalSelector('dl.confirm'); // 待つ：相棒のメニューが開く
   check(r, '4日目からは、魔法のペンの子に手直しも描き直しも出ない', !(await page.locator('[data-act="touchup"], [data-act="redraw"]').count()) && (await page.textContent('.sheet')).includes('手直しできません'));
   await page.click('.sheet-close'); await waitForModalClosed(); // 待つ：ポップアップが閉じる

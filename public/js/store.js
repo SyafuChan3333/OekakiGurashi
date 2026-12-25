@@ -32,6 +32,7 @@ export function newState() {
     },
     served: 0,
     memories: [],         // 手直し前の絵・お別れした子（スケッチブックに並ぶ。名前は互換のため memories のまま）
+    backupSuggested: false, // 書き出しのおすすめ（3日目。設計書 3.18）を出したか
     sound: true,          // 音のオン・オフ（BGM と効果音の両方）
     bgmVolume: 0.5,
     seVolume: 0.7,
@@ -142,6 +143,21 @@ export async function attachPictures(s, prune = false) {
     return url && !isMissing(url) ? url : hold(id);
   });
 }
+// ---- 保存できる場所の残り（設計書 3.18）：絵の数の上限はブラウザが決める。残りが少ないときは、新しく描けなくする ----
+export const LOW_SPACE = 20 * 1024 * 1024; // 残りがこれを切ったら（8章。提案の数）
+// 描く画面をすぐ出せるよう、残りは保存のたびに測っておき（checkSpace）、spaceLow はその結果を返す
+let low = false, lowForTest = false;
+export const setLowSpaceForTest = on => (lowForTest = on);
+export const spaceLow = () => lowForTest || low;
+export async function checkSpace() {
+  try { const { quota, usage } = await navigator.storage.estimate(); low = quota - usage < LOW_SPACE; } catch { low = false; } // わからないときは止めない
+}
+// できるだけ長く残してもらうよう、ブラウザに頼む。認められなくても何もしない
+export function askToKeep() { try { navigator.storage?.persist?.().catch(() => {}); } catch {} }
+// しばらく続けて遊んでくれた人に、一度だけ書き出しをすすめる（ゲームの中で3日目から）
+export const BACKUP_DAY = 3;
+export const shouldSuggestBackup = s => s.started && s.day >= BACKUP_DAY && !s.backupSuggested;
+
 // ---- zip での書き出し・読み込み（設計書 3.18） ----
 // zip の中：save.json（{ format, state }。絵は img:<id>）と images/<id>.<webp|png>、人が読む README.txt（読み込みでは使わない）
 const EXT = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }, TYPE = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg' };

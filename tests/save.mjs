@@ -149,7 +149,17 @@ await pickZip(zipPath, '書き出した zip を読み込むと、相棒と絵が
   await pickZip(p, '圧縮し直した zip（フォルダの中）も読み込める');
 }
 
-// 8. images から読めない絵：名前を消さずに代わりの絵を出す。指されていない絵も消さない
+// 8. 保存できる場所が残り少ないときは、自分で描く・見本を見せるが押せない（魔法のペンは選べる）
+await page.evaluate(async () => (await import('/js/store.js')).setLowSpaceForTest(true));
+await page.click('[data-a="remodel"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="slot"][data-id="wall1"]'); // 待つ：模様替えが開く
+await page.click('[data-act="slot"][data-id="wall1"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="new"]'); // 待つ：ポスターの一覧が開く
+await page.click('[data-act="new"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="self"]'); // 待つ：描き方を選ぶポップアップが開く
+check(r, '保存できる場所が少ないときは、自分で描けない（わけを添える）', await page.locator('[data-act="self"]:disabled').count() && (await page.textContent('.sheet')).includes('残り少ない'));
+await page.click('[data-act="pen"]'); await page.waitForSelector('#modal-root:not([hidden]) [data-act="sample"]'); // 待つ：魔法のペンの一覧が開く
+check(r, '魔法のペンの絵は選べるが、見本を見せるは押せない', await page.locator('[data-act="sample"]:disabled').count() && await page.locator('[data-act="pick"]:not(:disabled)').count());
+await page.evaluate(async () => (await import('/js/store.js')).setLowSpaceForTest(false));
+
+// 9. images から読めない絵：名前を消さずに代わりの絵を出す。指されていない絵も消さない
 db = await readDb();
 const petId = db.state.pet.image.slice('img:'.length);
 await editImages({ remove: [petId], put: { orphan2: 'x' } });
@@ -168,7 +178,7 @@ db = await readDb();
 check(r, '絵が読めるようになると、名前から絵が戻る', (await petSrc())?.startsWith('blob:'));
 check(r, 'すべて読めると、指されていない絵を消す', !db.keys.includes('orphan2'));
 
-// 9. IndexedDB が使えない（localStorage だけ）：絵は data: の文字のままセーブ本体に入れて、容量が許すかぎり遊べる
+// 10. IndexedDB が使えない（localStorage だけ）：絵は data: の文字のままセーブ本体に入れて、容量が許すかぎり遊べる
 // いまのセーブ（絵は img:<id>）に、新しく描いた絵を1枚足したものを localStorage に置いてから、IndexedDB を使えなくする
 await page.evaluate(({ KEY, body }) => {
   const cv = document.createElement('canvas'); cv.width = cv.height = 16; cv.getContext('2d').fillRect(0, 0, 8, 8);

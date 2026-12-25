@@ -3,6 +3,7 @@
 import { modal, closeModal, icon, esc, $, toast } from './ui.js';
 import { onDrag } from './input.js';
 import { play } from './audio.js';
+import { spaceLow } from './store.js';
 
 const COLORS = ['#3a302a', '#ffffff', '#e2603f', '#f1c45a', '#7fae6a', '#5f8fc4', '#c48ab8', '#a7795a'];
 const SIZES = [4, 10, 22];
@@ -14,12 +15,15 @@ const SIZES = [4, 10, 22];
 export function drawFlow({ title, gallery = [], base = null, layers = null, note = '', closable = true, extra = '', onExtra = null }) {
   return new Promise(resolve => {
     const done = v => { closeModal(); resolve(v); };
+    // 保存できる場所が残り少ないときは、自分で描く・見本を見せるを止める（魔法のペンの絵は場所をとらないので選べる。設計書 3.18）
+    const low = spaceLow();
     const choose = () => {
       modal(`
         <h2>${esc(title)}</h2>
         ${note ? `<p class="note">${esc(note)}</p>` : ''}
+        ${low ? '<p class="note">保存できる場所が残り少ないので、いまは自分で描けません。</p>' : ''}
         <div class="two-choice">
-          <button class="choice dark" data-act="self">${icon('pen', 44)}<b>自分で描く</b><small>描いたものには、いいことがあります</small></button>
+          <button class="choice dark" data-act="self" ${low ? 'disabled' : ''}>${icon('pen', 44)}<b>自分で描く</b><small>描いたものには、いいことがあります</small></button>
           ${gallery ? `<button class="choice" data-act="pen">${icon('magic', 44)}<b>魔法のペンにおまかせ</b><small>好きな絵を描いてもらえます</small></button>` : ''}
         </div>${extra}`, {
         closable,
@@ -34,7 +38,7 @@ export function drawFlow({ title, gallery = [], base = null, layers = null, note
     const pickPen = () => {
       modal(`
         <h2>どれを描いてもらう？</h2>
-        <div class="pen-grid"><button class="pen-item sample" data-act="sample">${icon('sample', 54)}<span>見本を見せる<small>写真・画像から</small></span></button>${gallery.map((g, i) => `<button class="pen-item" data-act="pick" data-i="${i}"><img src="${g.src}" alt="" draggable="false"><span>${esc(g.name)}</span></button>`).join('')}</div>
+        <div class="pen-grid"><button class="pen-item sample" data-act="sample" ${low ? 'disabled' : ''}>${icon('sample', 54)}<span>見本を見せる<small>写真・画像から</small></span></button>${gallery.map((g, i) => `<button class="pen-item" data-act="pick" data-i="${i}"><img src="${g.src}" alt="" draggable="false"><span>${esc(g.name)}</span></button>`).join('')}</div>
         <button class="btn" data-act="back">もどる</button>`, {
         wide: true, closable,
         onAct: (act, el) => {
