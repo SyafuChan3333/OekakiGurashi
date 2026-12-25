@@ -157,7 +157,7 @@ check('スケッチブックに、ためた飾りが全部並ぶ', S.sketchbook(
 
 // カフェ：出来ばえ「よい」でチップ
 const c = S.newState(); S.createPet(c, { name: 'c', personality: 'playful', image: 'x', self: false });
-c.cafe.guestNo = 1; // 飲みものを頼むお客さま（はじめから持っている料理で出せる）
+c.cafe.queue = [{ no: 0, guest: 'sora', wants: 'drink' }]; // 飲みものを頼むお客さま（はじめから持っている料理で出せる）
 const dish = S.matches(c)[0];
 check('注文に合う料理がある', !!dish);
 S.pickDish(c, dish.id); S.applyCook(c, { done: true, quality: 'good' });
@@ -265,16 +265,46 @@ check(`商品は${S.SHOP_MAX}個でいっぱい`, S.shopItems(mf).length === S.S
   check('以前のセーブに写っていた、はじめからの商品は外し、自分で足した商品は残す', old.shop.length === 1 && old.shop[0].id === 's-mine');
 }
 
-// カフェの奥の席：待っているお客さまは、このあと順に来る人。数は店の大きさで決まる
+// カフェの奥の席：待っているお客さまは、このあと順に来る人。数は店の大きさで決まる（設計書 3.19）
 {
   const D = await import('../public/js/data.js');
   const cf = S.newState();
   const w = S.waitingGuests(cf);
-  check('小さな店では1人が待っている', w.length === 1 && w[0] === D.GUESTS[1]);
+  check('小さな店では1人が待っている', w.length === 1);
   const q = S.cafeQueue(cf);
   check('お客さまの並びは、いまの人から通し番号の順', q.length === 2 && q[0].no === cf.cafe.guestNo && q[1].no === cf.cafe.guestNo + 1);
+  check('並んでいる人は、みんな別の人', new Set(q.map(x => x.guest.id)).size === q.length);
+  const waiting = q[1].guest;
+  S.nextGuest(cf);
+  check('次に来るのは、奥の席で待っていた人（頼む種類もそのまま）', S.guest(cf).id === waiting.id && S.guest(cf).wants === waiting.wants);
   cf.cafe.level = 2;
-  check('テラスのある店では3人が待っていて、次に来るのは先頭の人', S.waitingGuests(cf).length === 3 && (S.nextGuest(cf), S.guest(cf) === D.GUESTS[1]));
+  check('テラスのある店では3人が待っている', S.waitingGuests(cf).length === 3);
+  check('開き直しても、並びは変わらない', JSON.stringify(S.cafeQueue(JSON.parse(JSON.stringify(cf)))) === JSON.stringify(S.cafeQueue(cf)));
+  // 次に並ぶ人：奥の席で待っている人は引かず、いま帰る人は引ける。テラスのある店（待つ人3人）でも、候補は2人残る
+  const seen = new Set(), wantsSeen = {};
+  for (let i = 0; i < 400; i++) {
+    const before = S.cafeQueue(cf).map(x => x.guest.id), leaving = before[0], waitingIds = before.slice(1);
+    S.nextGuest(cf);
+    const added = S.cafeQueue(cf).at(-1).guest;
+    if (waitingIds.includes(added.id)) { check('次に並ぶ人は、奥の席で待っている人ではない', false, added.id); break; }
+    if (added.id === leaving) seen.add('leaving');
+    seen.add(added.id);
+    wantsSeen[added.wants] = (wantsSeen[added.wants] || 0) + 1;
+  }
+  check('テラスのある店でも、次に並ぶ人は決まってしまわない（いま帰った人も、また並べる）', seen.has('leaving') && seen.size >= 4, [...seen].join());
+  check('甘いものの注文は、ほかより少なめ', wantsSeen.sweet < wantsSeen.drink && wantsSeen.sweet < wantsSeen.meal && wantsSeen.sweet < wantsSeen.salty, JSON.stringify(wantsSeen));
+  // お客さま全員が、どの料理の種類でも注文できる。失敗のある種類（注ぐ・焼く・切る）には、失敗したときのセリフもある
+  const lacks = [];
+  for (const g of D.GUESTS) for (const cat of Object.keys(D.CATEGORIES)) {
+    const t = S.cafeQueue({ ...S.newState(), cafe: { ...S.newState().cafe, queue: [{ no: 0, guest: g.id, wants: cat }] } })[0].guest;
+    for (const k of ['ask', 'wait', 'thanks', 'special', ...(cat === 'sweet' ? [] : ['poor'])]) if (!t[k]) lacks.push(`${g.id}.${cat}.${k}`);
+    if (!g.by[cat]?.ask) lacks.push(`${g.id}.${cat}.ask（種類ごとに書く）`);
+  }
+  check('お客さま全員に、料理の種類ごとのセリフがそろっている', !lacks.length, lacks.join(' '));
+  // 以前のセーブ（通し番号から決めていた）は、いま並んでいる分を同じ人・同じ種類で写す（仮のマイグレーション。設計書 6章）
+  const old = S.newState(); delete old.cafe.queue; old.cafe.guestNo = 1;
+  const up = S.upgrade(old);
+  check('以前のセーブのお客さまの並びは、同じ人・同じ種類のまま写す', up.cafe.queue[0].guest === 'sora' && up.cafe.queue[0].wants === 'drink' && up.cafe.queue[1].guest === 'kohaku');
 }
 
 // さみしさのたまり方：カフェ・コンビニでは半分。次の日になると 0 に戻る（設計書 3.5）

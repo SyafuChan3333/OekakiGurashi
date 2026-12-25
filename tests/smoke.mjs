@@ -77,6 +77,14 @@ try {
   await page.click('[data-mg="quit"]');
 
   // カフェ：最初のお客さまは甘いもの。魔法のペンで新しく描いて、作って（飾る）、出す
+  // お客さまと頼む種類はランダムなので（設計書 3.19）、並びをセーブに書いてから開き直し、はな（甘いもの）→ そら（飲みもの）にそろえる
+  await page.evaluate(async () => {
+    const S = await import('/js/store.js');
+    const s = await S.load();
+    s.cafe.queue = [{ no: s.cafe.guestNo, guest: 'hana', wants: 'sweet' }, { no: s.cafe.guestNo + 1, guest: 'sora', wants: 'drink' }];
+    await S.save(s);
+  });
+  await page.reload(); await passSplash(page); await page.waitForSelector('#pet-card'); // 待つ：開き直して、おへやが開く
   check(r, '朝は、日数の横に「朝」と出て、おやすみのボタンがある', (await page.textContent('#day')).endsWith('・朝') && await page.locator('#sleep-btn:not([hidden])').count());
   check(r, '朝は、おやすみのボタンは光らない', !(await page.locator('#sleep-btn.bedtime').count()));
   check(r, 'おへやに場所の切り替えのタブはない（おでかけから行く）', !(await page.locator('[data-page]').count()) && await page.locator('[data-a="outing"]').count());
