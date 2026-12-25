@@ -1,5 +1,5 @@
 // ゲームの状態とルール。画面描画からは切り離す（6章）。
-import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, WALKS, WALK_TIERS, CAFE_LEVELS, HARAHARA, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
+import { PEN, STARTER_DISHES, GUESTS, HOUSES, CAFE, SLOT_SIZES, PHASES, OUTINGS_PER_DAY, WALKS, WALK_TIERS, CAFE_LEVELS, HARAHARA, FAME, SHOP_START, NEW_ITEM_PRICE, SELF_DISCOUNT, FEELING, FACE_SLOTS, FEELING_FACE, CAFE_WAIT } from './data.js';
 
 // IndexedDB のデータベースの名前と、localStorage のキー（設計書 3.18「IndexedDB の名前とバージョン」）
 // 名前を変えると、空の別のデータベースになり、前のセーブが読めなくなる。だから正式リリースまでは変えない
@@ -36,6 +36,7 @@ export function newState() {
       picked: null,
       step: 'order',      // order | made | served
       waited: 0,          // いまのお客さまを待たせている秒数（カフェにいる間だけ数える）
+      fame: 0,            // お店の評判（設計書 3.19）。出来ばえ「よい」のときだけ上がる。数字は画面に出さない
     },
     served: 0,
     memories: [],         // 手直し前の絵・お別れした子（スケッチブックに並ぶ。名前は互換のため memories のまま）
@@ -318,6 +319,7 @@ export function upgrade(s) {
     if (s.poster) s.placed.wall1 = s.poster;
   }
   delete s.posters; delete s.poster;
+  if (s.cafe) s.cafe.fame ??= 0;
   s.bag ??= {};
   s.stored ??= [];
   s.bgmVolume ??= 0.5; s.seVolume ??= s.volume ?? 0.7; // 以前は音量が1つだった
@@ -590,16 +592,21 @@ export function serveDish(s) {
   const m = s.cafe.menu.find(x => x.id === s.cafe.picked);
   const first = m.sold === 0 && m.self;
   const base = Math.round(m.price * CAFE_LEVELS[s.cafe.level].bonus);
-  // 出来ばえが「よい」なら2割のチップ（報酬の3段：完了／出来ばえ／自作）
-  const tip = s.cafe.quality === 'good' ? Math.round(base * 0.2) : 0;
-  const total = earn(s, base + tip + (first ? 80 : 0));
+  // 報酬の3段：完成でお代、出来ばえ「よい」で評判、自分で描いた料理を初めて出すと新作ボーナス（設計書 3.4・3.19）
+  // 評判はやりこみ要素なので、コインには足さない（いままでのチップはやめた）
+  const total = earn(s, base + (first ? 80 : 0));
+  const was = fameLevel(s), fame = s.cafe.quality === 'good' ? FAME.gain[s.cafe.level] : 0;
+  s.cafe.fame = (s.cafe.fame ?? 0) + fame;
+  const fameUp = fameLevel(s) > was ? fameLevel(s) : 0; // 段階が上がったら、その段階（1〜）
   m.sold++;
   s.served++;
   s.care.lonely = 0; // いっしょにお客さまに出したので、さみしくない
   s.cafe.step = 'served';
   gain(s, 'bond', 1);
-  return { total, tip, first, self: m.self, dish: m, quality: s.cafe.quality || 'normal' };
+  return { total, first, fame, fameUp, self: m.self, dish: m, quality: s.cafe.quality || 'normal' };
 }
+// 評判の段階（0〜FAME.steps.length）。ごほうび（トロフィーなど）を出す目安に使う（設計書 3.19）
+export const fameLevel = s => FAME.steps.filter(n => (s.cafe.fame ?? 0) >= n).length;
 export function nextGuest(s) {
   s.cafe.guestNo++;
   s.cafe.step = 'order';

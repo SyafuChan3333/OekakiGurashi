@@ -108,6 +108,9 @@ try {
   await page.click('[data-a="serve"]'); await waitForCoinsAbove(before); // 待つ：出したあとの処理（コインが増える）
   const after = await readCoins();
   check(r, '出すとコインが増える', after > before, `${before} → ${after}`);
+  await page.waitForSelector('.fame-star', { state: 'attached', timeout: 3000 }); // 待つ：飾るはいつも「よい」なので、評判が上がった印（星）が出る（設計書 3.19）
+  check(r, '出来ばえ「よい」で出すと、評判が上がった印（星）が出る', true);
+  await page.screenshot({ path: OUT + 'smoke-fame.png' });
   check(r, '出したあとは「つぎのお客さま」が出る', await page.locator('#next-guest:not([hidden])').count());
   await page.click('#next-guest', { force: true }); // 押すとすぐ、前のお客さまの吹き出しが消える（次のお客さまは歩き始めていて、まだ席に着いていない）
   check(r, '次のお客さまは、歩いている間は話さない', !(await page.locator('#bubble-guest:not([hidden])').count()));
