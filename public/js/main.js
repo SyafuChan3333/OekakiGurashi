@@ -91,6 +91,7 @@ async function init() {
   go('room');
   await splashReady(state.started ? state.pet?.image : null);
   await checkSave();
+  if (S.missingPictures(state)) toast('描いた絵の一部を読み込めませんでした'); // 名前は残っているので、読めるようになれば戻る（設計書 3.18）
   S.askToKeep(); // できるだけ長く残してもらう（設計書 3.18）
   suggestBackup();
   setInterval(loop, 1000); // 時間が進むのは、タップしてはじめてから
@@ -337,6 +338,8 @@ function petMenu() {
 // はじめの3日間：自分で描く／魔法のペンで描き直せる。自分で描いた子なら、いまの絵に描き足すところから始める
 // それ以降：自分で描いた子だけ、いまの絵に描き足す手直し。魔法のペンの絵には手を入れない（設計書 2.7）
 async function touchUp() {
+  // 読めなかった絵には描き足せない（代わりの絵の上に描くと、もとの絵が戻らなくなる。設計書 3.18）
+  if ([state.pet.image, state.pet.layers?.line, state.pet.layers?.color].some(S.isMissing)) return toast('いま読み込めないので、手直しできません');
   let r;
   if (S.canRedrawFresh(state)) {
     r = await drawFlow({ title: `${state.pet.name}を描き直す`, gallery: PEN.companion, base: S.canTouchUp(state) ? state.pet.image : null, layers: S.canTouchUp(state) ? state.pet.layers : null, note: 'はじめの3日間は、別の絵に描き直せます。' });
@@ -621,6 +624,7 @@ function sketch(x) {
     onAct: async a => {
       if (a === 'back') return sketchbook();
       if (!x.self) return; // 魔法のペンの絵は外に出さない（設計書 2.7）
+      if (S.isMissing(x.image)) return toast('この絵はいま読み込めません'); // 代わりの絵を外に出さない（設計書 3.18）
       const file = await sketchFile(x);
       if (a === 'save') {
         const url = URL.createObjectURL(file), link = document.createElement('a');
@@ -781,6 +785,7 @@ function startFlow() {
 // ---- セーブを読み込む（設計書 3.18）：書き出した zip のファイルを選ぶ。前の文字のセーブも、貼りつけて読める ----
 function importSave(onCancel) {
   const use = async next => {
+    await S.attachPictures(next); // 名前（img:<id>）のまま入っている絵を、この端末の images から読む（読めなければ代わりの絵。設計書 3.18）
     state = S.upgrade(next);
     await persist(); closeModal(); go('room'); toast('読み込みました');
     if (!state.started) startFlow();
