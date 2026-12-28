@@ -84,12 +84,14 @@ export const modalOpen = () => !!current;
 
 // ---- お知らせ ----
 let toastTimer = 0;
-export function toast(msg) {
+// ふだんは事務的なひとこと。praise：やりこみをほめる知らせ（黄色に星。評判の段階が上がったときなど。設計書 3.19）。sub は2行目に小さく
+export function toast(msg, { praise = false, sub = '' } = {}) {
   const t = $('#toast');
-  t.textContent = msg;
+  t.classList.toggle('praise', praise);
+  t.innerHTML = (praise ? icon('star', 24) : '') + `<span>${esc(msg)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>`;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => t.classList.remove('show'), praise ? 3200 : 2200);
 }
 
 // ---- 吹き出し ----

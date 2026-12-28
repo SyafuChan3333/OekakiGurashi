@@ -317,7 +317,7 @@ async function act(a) {
       play('done');
       if (r.first) toast('自分で描いた新作！ ボーナス +80');
       if (r.fame) setTimeout(fameStar, 300); // 吹き出しが出てから
-      if (r.fameUp) setTimeout(() => toast(FAME.news[r.fameUp - 1]), r.first ? 2400 : 900); // 段階が上がった知らせは1回だけ、短く（新作ボーナスの知らせのあと）
+      if (r.fameUp) setTimeout(() => toast('お店の評判が上がった！', { praise: true, sub: FAME.news[r.fameUp - 1] }), r.first ? 2400 : 900); // 段階が上がった知らせは1回だけ、短く（新作ボーナスの知らせのあと）
       world.walkPetTo(...CAFE_SPOTS.pet);
     }, 900);
   }
