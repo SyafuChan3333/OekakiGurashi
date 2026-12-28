@@ -97,7 +97,7 @@ export const HOUSES = [
     furniture: [
       { id: 'window', model: 'atelierWindow', pos: [-1.3, 0, wallFace(7.5)] },
       { id: 'desk', model: 'workDesk', pos: [1.25, 0, -3.11] },
-      { model: 'pink_chair', pos: [1.4, 0, -1.95], rotY: 210 }, // 試し：外のファイル（glTF）の家具（設計書 3.17）。作業机の前から、右手前に斜めに引き出した向き
+      { model: 'pink_chair', pos: [1.4, 0, -1.95], rotY: 210 }, // 試し：外のファイル（glTF）の家具（設計書 3.17）。作業机の前から右斜め手前に引き出した（背もたれが右手前、座面は左奥の机を向く。左右・奥・手前はカメラから見て）
       { model: 'easel', pos: [-1.25, 0, -1.49] }, // 窓の前。窓から、横向きにした机1つ分くらい手前
       { model: 'bust', pos: [1.55, 0, 0.55], rotY: -28.648 }, // 手前の右。少し部屋の真ん中を向く。雰囲気の飾りなので、スマホ縦では右はしで少し切れる
     ],

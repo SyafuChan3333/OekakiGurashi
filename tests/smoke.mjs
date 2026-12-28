@@ -64,7 +64,7 @@ try {
     const gltf = await new GLTFLoader().loadAsync('assets/models/pink-chair.glb'); // 待つ：イスのファイルを読み終わる
     let n = 0; gltf.scene.traverse(o => { if (o.isMesh) n++; }); return n;
   });
-  check(r, '外のファイルの家具（ピンクのイス）が読める', chairMeshes > 0 && !modelWarnings.length, `部品 ${chairMeshes}`);
+  check(r, '外のファイルの家具（ピンクのイス）が読め、元のファイルの部品（7つ）がそろっている', chairMeshes === 7 && !modelWarnings.length, `部品 ${chairMeshes}`); // 書き出しで部品が抜けたことがある（art/models/README.md）
   { // 短い知らせは、画面に余裕があれば1行で出る（幅が画面の半分に縮んで、折り返さない）
     const [one, short] = await page.evaluate(async () => {
       const { toast } = await import('/js/ui.js'), t = document.getElementById('toast');
