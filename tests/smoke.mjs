@@ -90,6 +90,7 @@ try {
     const S = await import('/js/store.js');
     const s = await S.load();
     s.cafe.queue = [{ no: s.cafe.guestNo, guest: 'hana', wants: 'sweet' }, { no: s.cafe.guestNo + 1, guest: 'sora', wants: 'drink' }];
+    s.cafe.fame = 9; s.cafe.talkIn = 1; // あと1つで評判の段階 1。「よい」で出すと段階が上がり、次のお客さまに進むと相棒がひとこと言う（設計書 3.19）
     await S.save(s);
   });
   await page.reload(); await passSplash(page); await page.waitForSelector('#pet-card'); // 待つ：開き直して、おへやが開く
@@ -124,9 +125,18 @@ try {
   await page.click('[data-a="serve"]'); await waitForCoinsAbove(before); // 待つ：出したあとの処理（コインが増える）
   const after = await readCoins();
   check(r, '出すとコインが増える', after > before, `${before} → ${after}`);
+  await page.waitForSelector('.fame-star', { state: 'attached', timeout: 3000 }); // 待つ：飾るはいつも「よい」なので、評判が上がった印（星）が出る（設計書 3.19）
+  check(r, '出来ばえ「よい」で出すと、評判が上がった印（星）が出る', true);
+  await page.waitForSelector('#toast.praise.show svg', { timeout: 3000 }); // 待つ：評判の段階が上がった知らせ（黄色に星）が出る
+  check(r, '評判の段階が上がると、ほめる知らせが出る', (await page.textContent('#toast')).startsWith('お店の評判が上がった！'));
+  await page.screenshot({ path: OUT + 'smoke-fame-up.png' });
+  await page.screenshot({ path: OUT + 'smoke-fame.png' });
   check(r, '出したあとは「つぎのお客さま」が出る', await page.locator('#next-guest:not([hidden])').count());
   await page.click('#next-guest', { force: true }); // 押すとすぐ、前のお客さまの吹き出しが消える（次のお客さまは歩き始めていて、まだ席に着いていない）
   check(r, '次のお客さまは、歩いている間は話さない', !(await page.locator('#bubble-guest:not([hidden])').count()));
+  await page.locator('#bubble-pet:not([hidden])', { hasText: '最近お客さん多くない' }).waitFor({ timeout: 3000 }); // 待つ：お客さまが入れ替わる間に、相棒がひとこと言う（評判の段階 1 のひとこと）
+  check(r, '評判が上がると、次のお客さまに進むときに相棒がひとこと言う', true);
+  await page.screenshot({ path: OUT + 'smoke-pet-talk.png' });
   await page.waitForSelector('#bubble-guest:not([hidden])', { timeout: 5000 }); // 待つ：次のお客さまが席に着いて話し始める（scene.js の GUEST_MOVE で約0.75秒）
   check(r, '次のお客さまは、席に着いたら話し始める', await page.locator('#bubble-guest:not([hidden])').count());
 

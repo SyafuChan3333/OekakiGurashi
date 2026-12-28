@@ -135,6 +135,10 @@ img { -webkit-user-drag: none; }
   position: fixed; left: 50%; top: 40%; font-size: 30px; font-weight: 700; background: #f5d77a; border: 2.5px solid var(--ink);
   border-radius: 12px; padding: 2px 12px; animation: floatUp 1.4s ease-out forwards; pointer-events: none;
 }
+/* 評判が上がった印（設計書 3.19） */
+.fame-star { position: fixed; left: 60%; top: 30%; color: #e7b53c; pointer-events: none; animation: fameUp 1.6s ease-out forwards; }
+.fame-star svg { fill: #f5d77a; stroke: var(--ink); }
+@keyframes fameUp { from { opacity: 0; transform: translate(-50%, 6px) scale(.6); } 25% { opacity: 1; transform: translate(-50%, -4px) scale(1.1); } to { opacity: 0; transform: translate(-50%, -46px) scale(.9); } }
 @keyframes floatUp { from { opacity: 0; transform: translate(-50%, 10px); } 20% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -60px); } }
 
 /* ---- ポップアップ ---- */
@@ -263,6 +267,10 @@ body.night #world { filter: brightness(.35); transition: filter .5s; }
   opacity: 0; transition: .25s; pointer-events: none; max-width: calc(100% - 32px); text-align: center;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast small { display: block; font-weight: 400; font-size: 12px; opacity: .85; margin-top: 2px; }
+/* やりこみをほめる知らせ（評判の段階が上がったとき。設計書 3.19）：ふだんの知らせと色で分け、評判の印と同じ星を付ける */
+#toast.praise { display: flex; align-items: center; gap: 8px; text-align: left; background: #fff3c4; color: var(--ink); border: 2px solid var(--ink); }
+#toast.praise svg { flex: none; fill: #f5b82e; }
 
 /* ---- スマホ縦（基準） ---- */
 @media (max-width: 640px) {

@@ -155,14 +155,40 @@ check('スケッチブックに、ためた飾りが全部並ぶ', S.sketchbook(
 { const kept = JSON.parse(JSON.stringify(ps)); S.place(kept, wall, p2.id); S.startOver(kept);
   check('相棒を迎え直しても、飾りと置き場所はそのまま', kept.decor.wall.length === S.DECOR_MAX && S.placedItem(kept, wall)?.id === p2.id); }
 
-// カフェ：出来ばえ「よい」でチップ
+// カフェ：出来ばえ「よい」で評判が上がる。コインはお代だけ（チップはない。設計書 3.19）
 const c = S.newState(); S.createPet(c, { name: 'c', personality: 'playful', image: 'x', self: false });
 c.cafe.queue = [{ no: 0, guest: 'sora', wants: 'drink' }]; // 飲みものを頼むお客さま（はじめから持っている料理で出せる）
 const dish = S.matches(c)[0];
 check('注文に合う料理がある', !!dish);
 S.pickDish(c, dish.id); S.applyCook(c, { done: true, quality: 'good' });
 const sale = S.serveDish(c);
-check('「よい」でチップがつく', sale.tip > 0, `売上 ${sale.total}・チップ ${sale.tip}`);
+check('「よい」で評判が上がり、コインはお代だけ', sale.fame === 1 && c.cafe.fame === 1 && sale.total === dish.price && !('tip' in sale), `売上 ${sale.total}・評判 ${c.cafe.fame}`);
+{
+  const D = await import('../public/js/data.js');
+  const serve = (st, quality) => { S.nextGuest(st); st.cafe.queue[0] = { ...st.cafe.queue[0], guest: 'sora', wants: 'drink' }; /* 飲みものを頼むお客さま */ S.pickDish(st, S.matches(st)[0].id); S.applyCook(st, { done: true, quality }); return S.serveDish(st); };
+  const n = serve(c, 'normal');
+  check('「ふつう」では評判は上がらない', n.fame === 0 && c.cafe.fame === 1);
+  c.cafe.level = 2;
+  const t = serve(c, 'good');
+  check('お店を広げると、「よい」で上がる評判が多い（テラスのある店）', t.fame === D.FAME.gain[2] && c.cafe.fame === 1 + D.FAME.gain[2]);
+  c.cafe.fame = D.FAME.steps[0] - 1;
+  const up = serve(c, 'good');
+  check('評判が目安を超えると、段階が上がったことを返す（1回だけ）', up.fameUp === 1 && S.fameLevel(c) === 1 && serve(c, 'good').fameUp === 0);
+  check('段階が上がったときの知らせが、段階の数だけある', D.FAME.news.length === D.FAME.steps.length);
+  // 相棒のひとこと：評判の段階が上がるほど言えることが増える。何人にひとりかは FAME.talkEvery の間
+  check('相棒のひとことが、段階の数だけある', D.FAME.talk.length === D.FAME.steps.length);
+  const quiet = S.newState(); let said = 0;
+  for (let i = 0; i < 40; i++) if (S.nextGuest(quiet)) said++;
+  check('評判の段階が 0 のうちは、相棒はひとことを言わない', said === 0);
+  const chat = S.newState(); chat.cafe.fame = D.FAME.steps[2]; // 段階 3
+  const [lo, hi] = D.FAME.talkEvery, at = [], lines = new Set();
+  for (let i = 1; i <= 600; i++) { const t = S.nextGuest(chat); if (t) { at.push(i); lines.add(t); } }
+  const gaps = at.map((x, i) => x - (at[i - 1] ?? 0));
+  check(`相棒のひとことは、${lo}〜${hi}人にひとり`, at.length && gaps.every(g => g >= lo && g <= hi), `${at.length}回・間 ${Math.min(...gaps)}〜${Math.max(...gaps)}人`);
+  check('段階 3 のときは、はじめの3本から選ぶ（3本とも出る）', lines.size === 3 && [...lines].every(t => D.FAME.talk.slice(0, 3).includes(t)));
+  const old = S.newState(); delete old.cafe.fame;
+  check('以前のセーブの評判は 0 から', S.upgrade(old).cafe.fame === 0);
+}
 
 // 上限：いっぱいのときは描く前に止められるよう、いっぱいかどうかを先に知れる
 const mf = S.newState(); S.createPet(mf, { name: 'm', personality: 'playful', image: 'x', self: false });
