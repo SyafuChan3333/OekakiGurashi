@@ -323,8 +323,9 @@ async function act(a) {
   }
   if (a === 'next') {
     // 次のお客さまは、席に着いてから話し始める（歩いている間は吹き出しを出さない）
-    S.nextGuest(state); say('guest', ''); syncCafe();
+    const talk = S.nextGuest(state); say('guest', ''); syncCafe();
     const no = state.cafe.guestNo;
+    if (talk) setTimeout(() => { if (page === 'cafe') say('pet', talk); }, 600); // 相棒のひとことは、お客さまが入れ替わっている間に（3.19）
     world.whenSeated().then(() => { if (page === 'cafe' && state.cafe.guestNo === no) say('guest', esc(S.guest(state).ask), 0); });
   }
   if (a === 'prev' || a === 'fwd') {

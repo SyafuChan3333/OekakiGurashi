@@ -175,6 +175,17 @@ check('「よい」で評判が上がり、コインはお代だけ', sale.fame 
   const up = serve(c, 'good');
   check('評判が目安を超えると、段階が上がったことを返す（1回だけ）', up.fameUp === 1 && S.fameLevel(c) === 1 && serve(c, 'good').fameUp === 0);
   check('段階が上がったときの知らせが、段階の数だけある', D.FAME.news.length === D.FAME.steps.length);
+  // 相棒のひとこと：評判の段階が上がるほど言えることが増える。何人にひとりかは FAME.talkEvery の間
+  check('相棒のひとことが、段階の数だけある', D.FAME.talk.length === D.FAME.steps.length);
+  const quiet = S.newState(); let said = 0;
+  for (let i = 0; i < 40; i++) if (S.nextGuest(quiet)) said++;
+  check('評判の段階が 0 のうちは、相棒はひとことを言わない', said === 0);
+  const chat = S.newState(); chat.cafe.fame = D.FAME.steps[2]; // 段階 3
+  const [lo, hi] = D.FAME.talkEvery, at = [], lines = new Set();
+  for (let i = 1; i <= 600; i++) { const t = S.nextGuest(chat); if (t) { at.push(i); lines.add(t); } }
+  const gaps = at.map((x, i) => x - (at[i - 1] ?? 0));
+  check(`相棒のひとことは、${lo}〜${hi}人にひとり`, at.length && gaps.every(g => g >= lo && g <= hi), `${at.length}回・間 ${Math.min(...gaps)}〜${Math.max(...gaps)}人`);
+  check('段階 3 のときは、はじめの3本から選ぶ（3本とも出る）', lines.size === 3 && [...lines].every(t => D.FAME.talk.slice(0, 3).includes(t)));
   const old = S.newState(); delete old.cafe.fame;
   check('以前のセーブの評判は 0 から', S.upgrade(old).cafe.fame === 0);
 }

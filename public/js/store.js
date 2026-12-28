@@ -38,6 +38,7 @@ export function newState() {
       step: 'order',      // order | made | served
       waited: 0,          // いまのお客さまを待たせている秒数（カフェにいる間だけ数える）
       fame: 0,            // お店の評判（設計書 3.19）。出来ばえ「よい」のときだけ上がる。数字は画面に出さない
+      talkIn: null,       // あと何人で、相棒がひとこと言うか（評判の段階が1つ上がってから数える。3.19）
     },
     served: 0,
     memories: [],         // 手直し前の絵・お別れした子（スケッチブックに並ぶ。名前は互換のため memories のまま）
@@ -638,6 +639,7 @@ export function serveDish(s) {
 }
 // 評判の段階（0〜FAME.steps.length）。ごほうび（トロフィーなど）を出す目安に使う（設計書 3.19）
 export const fameLevel = s => FAME.steps.filter(n => (s.cafe.fame ?? 0) >= n).length;
+// 返すのは、相棒のひとこと（なければ null）
 export function nextGuest(s) {
   fillQueue(s);
   s.cafe.queue.shift(); // いまの人が帰る。帰った人も、次に並ぶ人の候補に入る（fillQueue）
@@ -646,6 +648,18 @@ export function nextGuest(s) {
   s.cafe.step = 'order';
   s.cafe.waited = 0;
   s.cafe.picked = null;
+  return petCafeTalk(s);
+}
+// カフェで相棒がときどき言うひとこと（設計書 3.19）。評判の段階が1つ上がるごとに、言えることが1つ増える
+// 何人にひとり言うかは、言うたびに FAME.talkEvery の間で引き直す（cafe.talkIn：あと何人で言うか）
+const talkInterval = () => { const [lo, hi] = FAME.talkEvery; return lo + Math.floor(Math.random() * (hi - lo + 1)); };
+function petCafeTalk(s) {
+  const lv = fameLevel(s);
+  if (!lv) return null;
+  s.cafe.talkIn ??= talkInterval();
+  if (--s.cafe.talkIn > 0) return null;
+  s.cafe.talkIn = talkInterval();
+  return FAME.talk[Math.floor(Math.random() * lv)];
 }
 export function addDish(s, { name, cat, image, self, price }) {
   if (menuFull(s)) throw Error(`メニューは${MENU_MAX}品までです`);
