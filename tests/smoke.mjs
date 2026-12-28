@@ -57,6 +57,14 @@ try {
   check(r, 'もう一度つぎへで確認画面', (await h2()).includes('この子でいい') && (await page.textContent('.sheet')).includes('しろ'));
   await page.click('[data-act="go"]'); await page.waitForSelector('#pet-card');
   check(r, '相棒を迎えると、ステータス欄が出る', await page.locator('#pet-card').count());
+  { // 短い知らせは、画面に余裕があれば1行で出る（幅が画面の半分に縮んで、折り返さない）
+    const [one, short] = await page.evaluate(async () => {
+      const { toast } = await import('/js/ui.js'), t = document.getElementById('toast');
+      toast('あ'); const one = t.offsetHeight;
+      toast('自分で描いた新作！ ボーナス +80'); return [one, t.offsetHeight];
+    });
+    check(r, '短い知らせは1行で出る', short === one, `高さ ${one} → ${short}`);
+  }
   check(r, '相棒が話している間は、3Dの相棒が口パク（揺れ）する', (await page.getAttribute('#world', 'data-talking')) === '1');
   check(r, 'タップのあと、おへやの BGM を読み込む', await page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('nohohonkissa.mp3'))));
   check(r, 'ステータス欄は数値のバーではなく、気持ちのことば', !(await page.locator('#pet-card .bar').count()) && ['ごきげん', 'ふつう'].includes(await page.textContent('#pet-card .feel')));
