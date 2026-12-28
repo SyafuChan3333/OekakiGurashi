@@ -87,7 +87,6 @@ export const HOUSES = [
       { model: 'shoji', pos: [1.1, 0, wallFace(6)] },
       { model: 'fusuma', pos: [-6 / 2 + 0.05, 0, -1.2], rotY: 90 }, // 押し入れ（左の壁）
       { id: 'table', model: 'chabudai', pos: [-0.95, 0, 1.25] },
-      { model: 'pink_chair', pos: [0.85, 0, 1.05], rotY: -40 }, // 試し：外のファイル（glTF）の家具（設計書 3.17）
     ],
     slots: [
       { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(6)] },
@@ -98,6 +97,7 @@ export const HOUSES = [
     furniture: [
       { id: 'window', model: 'atelierWindow', pos: [-1.3, 0, wallFace(7.5)] },
       { id: 'desk', model: 'workDesk', pos: [1.25, 0, -3.11] },
+      { model: 'pink_chair', pos: [1.15, 0, -1.95], rotY: 150 }, // 試し：外のファイル（glTF）の家具（設計書 3.17）。作業机の前から、右手前に斜めに引き出した向き
       { model: 'easel', pos: [-1.25, 0, -1.49] }, // 窓の前。窓から、横向きにした机1つ分くらい手前
       { model: 'bust', pos: [1.55, 0, 0.55], rotY: -28.648 }, // 手前の右。少し部屋の真ん中を向く。雰囲気の飾りなので、スマホ縦では右はしで少し切れる
     ],
