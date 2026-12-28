@@ -66,6 +66,8 @@
 addEventListener("error", e => { const b = document.getElementById("errors"); b.hidden = false; b.textContent += (e.message || e) + "\n"; });
 addEventListener("unhandledrejection", e => { const b = document.getElementById("errors"); b.hidden = false; b.textContent += String(e.reason && e.reason.message || e.reason) + "\n"; });
 </script>
+<!-- 同梱の three.js の追加の部品（vendor/addons。glTF を読む）は 'three' の名前で three.js を読むので、その行き先 -->
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

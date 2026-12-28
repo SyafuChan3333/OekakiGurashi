@@ -87,6 +87,7 @@ export const HOUSES = [
       { model: 'shoji', pos: [1.1, 0, wallFace(6)] },
       { model: 'fusuma', pos: [-6 / 2 + 0.05, 0, -1.2], rotY: 90 }, // 押し入れ（左の壁）
       { id: 'table', model: 'chabudai', pos: [-0.95, 0, 1.25] },
+      { model: 'pink_chair', pos: [0.85, 0, 1.05], rotY: -40 }, // 試し：外のファイル（glTF）の家具（設計書 3.17）
     ],
     slots: [
       { id: 'wall1', size: 'wall', name: '壁', pos: [-1.1, 1.8, backWall(6)] },

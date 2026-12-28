@@ -4,6 +4,7 @@ import { open, passSplash, check, finish, selfContained, waitForPage, OUT } from
 
 const { page, errors, close } = await open({ query: '?debug' });
 const r = [];
+const modelWarnings = []; page.on('console', m => { if (m.text().includes('家具のモデルが読めない')) modelWarnings.push(m.text()); });
 // 待ち方（CLAUDE.md「テスト」）：各行の終わりに、本当は何を待っているかを書いている
 // waitForModalSelector(sel)：ポップアップが開いて、中に sel がある（ポップアップの中身は開くたびに入れ替わるので、その画面にしかないものを選ぶ）
 // waitForModalClosed()：ポップアップが閉じる
@@ -57,6 +58,10 @@ try {
   check(r, 'もう一度つぎへで確認画面', (await h2()).includes('この子でいい') && (await page.textContent('.sheet')).includes('しろ'));
   await page.click('[data-act="go"]'); await page.waitForSelector('#pet-card');
   check(r, '相棒を迎えると、ステータス欄が出る', await page.locator('#pet-card').count());
+  // 外のファイル（glTF）の家具（試し。設計書 3.17）：和室のピンクのイスが読める。読めないと scene.js が「家具のモデルが読めない」と出す
+  await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => e.name.endsWith('/assets/models/pink-chair.glb') && e.responseEnd > 0)); // 待つ：イスのファイルを受け取り終わる
+  await page.evaluate(() => new Promise(requestAnimationFrame)); // 待つ：読み込みのあとの処理が1回まわる（暫定）
+  check(r, '外のファイルの家具（ピンクのイス）が読める', !modelWarnings.length && await page.evaluate(() => performance.getEntriesByType('resource').find(e => e.name.endsWith('pink-chair.glb')).responseStatus === 200), modelWarnings.join());
   { // 短い知らせは、画面に余裕があれば1行で出る（幅が画面の半分に縮んで、折り返さない）
     const [one, short] = await page.evaluate(async () => {
       const { toast } = await import('/js/ui.js'), t = document.getElementById('toast');

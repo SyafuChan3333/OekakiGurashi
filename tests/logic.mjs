@@ -113,6 +113,9 @@ check('和室の置き場所は3つ（壁・小・中）', S.houseSlots(ps).map(
       return [...(m.anchors || []).filter(a => !anchor(a)).map(a => `${id} の取り付け点 ${a}`), ...(m.parts || []).filter(n => !object.getObjectByName(n)).map(n => `${id} の部分 ${n}`)];
     });
     check('どの家具のモデルも、約束した取り付け点と部分を持っている', !bad.length, bad.join('、'));
+    const { existsSync } = await import('node:fs');
+    const noFile = Object.entries(MODELS).filter(([, m]) => m.src && !existsSync(new URL('../public/' + m.src, import.meta.url))).map(([id, m]) => `${id}：${m.src}`);
+    check('外のファイルの家具は、そのファイルがある', !noFile.length, noFile.join('、'));
     const { CAFE } = await import('../public/js/data.js');
     const wrong = [...HOUSES, { id: 'カフェ', ...CAFE }].flatMap(h => {
       const ids = (h.furniture || []).map(f => f.id || f.model), byId = new Map((h.furniture || []).map(f => [f.id || f.model, f]));
