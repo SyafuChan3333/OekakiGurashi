@@ -4,6 +4,7 @@ import * as THREE from './three.js';
 import { onDrag } from './input.js';
 import { SLOT_SIZES, SLOT_WIDE, SHOP, CAFE } from './data.js';
 import { buildModel } from './furniture.js';
+import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 
 const texCache = new Map();
 function loadTexture(url) {
@@ -132,6 +133,20 @@ class WallFrame {
     this.backing.scale.set(w + 0.1, h + 0.1, 1);
     this.group.visible = true;
   }
+}
+
+// 外のファイル（glTF）の家具（試し。設計書 3.17）：読めたら、代わりの形（build で作った箱）を外して入れ替える
+// 取り付け点（anchor_*）は代わりのほうに残す。同じファイルは1回だけ読む。読めなかったときは代わりのまま
+const gltfCache = new Map();
+function swapInGltf(object, src) {
+  if (!gltfCache.has(src)) gltfCache.set(src, new GLTFLoader().loadAsync(src).catch(err => { console.warn('家具のモデルが読めない', src, err); return null; }));
+  gltfCache.get(src).then(gltf => {
+    if (!gltf || !object.parent) return; // 読めなかった・読み終わる前に場所を移った
+    for (const c of [...object.children]) if (!c.name.startsWith('anchor_')) object.remove(c);
+    const model = gltf.scene.clone();
+    model.name = 'gltf';
+    object.add(model);
+  });
 }
 
 // おうちのつくり（床のほかの壁・天井）。ないおうちは、奥の壁と左の壁（plainShell）。家具はここに入れない（furniture.js と data.js の HOUSES の furniture。設計書 3.17）
@@ -515,6 +530,7 @@ export class World {
       o.updateMatrixWorld(true);
       // 通り抜けない範囲を、置いた向き・大きさに合わせて床の上に移す
       for (const { x, z, r } of m.blocks) this.block(px + k * (x * Math.cos(rot) + z * Math.sin(rot)), pz + k * (-x * Math.sin(rot) + z * Math.cos(rot)), r * k);
+      if (m.src) swapInGltf(o, m.src);
       placed.set(f.id || f.model, m);
     }
     return placed;

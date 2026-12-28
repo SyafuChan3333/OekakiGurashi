@@ -7,6 +7,7 @@
 // - parts：時間帯などで部屋が変える部分の名前（glass：窓のガラスの色、hour_hand・minute_hand：時計の針）
 // - blocks：相棒が通り抜けない範囲（床の上の円）。原点からの位置 { x, z, r }
 // - build(m)：箱や円柱で組み立てる。将来、外のファイル（glTF）のモデルを足すときも、同じ名前の取り付け点と部分を持たせる
+// - src：外のファイル（glTF の .glb）のモデル（試し。設計書 3.17「外のファイルのモデル」）。読めるまでと読めなかったときは、build で作った代わりを出す
 import * as THREE from './three.js';
 
 // 組み立てに使う道具。作った物は、そのモデルの group に入る
@@ -447,14 +448,26 @@ export const MODELS = {
       m.anchor('top', -0.12, H + 0.02, 0.1);
     },
   },
+
+  // ---- 外のファイルのモデル（試し。設計書 3.17） ----
+  // ピンクのイス（メンバーが Blender で作った。元のファイルは art/models/pink-chair/）。高さ 0.95・幅 0.47・奥行き 0.52
+  pink_chair: {
+    src: 'assets/models/pink-chair.glb',
+    blocks: [{ x: 0, z: 0, r: 0.3 }],
+    build(m) { // 代わり：座面と背もたれだけ
+      m.box(0.47, 0.06, 0.47, '#ff9be3', 0, 0.42, 0.02);
+      m.box(0.47, 0.5, 0.05, '#ff9be3', 0, 0.7, -0.23);
+    },
+  },
 };
 
 // モデルを1つ作る。object：three.js の group、anchor(名前)：取り付け点、blocks：通り抜けない範囲（原点からの位置）
+// src：外のファイルのモデルのとき、その場所（読み込んで差し替えるのは scene.js。ここはブラウザなしのテストでも読むので、読み込みの部品を使わない）
 export function buildModel(id) {
   const model = MODELS[id];
   if (!model) throw new Error(`家具のモデルがない：${id}`);
   const object = new THREE.Group();
   object.name = id;
   model.build(maker(object));
-  return { object, anchor: name => object.getObjectByName('anchor_' + name), blocks: model.blocks || [] };
+  return { object, anchor: name => object.getObjectByName('anchor_' + name), blocks: model.blocks || [], src: model.src };
 }
